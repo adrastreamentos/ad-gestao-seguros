@@ -4143,23 +4143,15 @@ with tab_backup:
                 st.rerun()
 
 # ==============================================================================
+# ==============================================================================
 # RODAPÉ CORPORATIVO
 # ==============================================================================
 st.markdown("""
 <div class="ad-footer">
-    <span>O caminho é seu, a responsabilidade é nossa • @ad.rastreamentos • (84) 99930-5771 • 0800 150 0209</span>
+    <span>O caminho é seu, a responsabilidade é nossa</span>
     <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
 </div>
 """, unsafe_allow_html=True)
-# ==============================================================================
-# RODAPÉ CORPORATIVO
-# ==============================================================================
-st.markdown("""
-<div class="ad-footer">
-    <span>O caminho é seu, a responsabilidade é nossa • @ad.rastreamentos • (84) 99930-5771 • 0800 150 0209</span>
-    <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
-</div>
-""", unsafe_allow_html=True)# ==============================================================================
 # ==============================================================================
 # RODAPÉ CORPORATIVO
 # ==============================================================================
