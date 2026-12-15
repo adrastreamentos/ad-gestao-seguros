@@ -25,13 +25,21 @@ st.markdown("""
     :root {
         --ad-purple-dark: #240B47;
         --ad-purple-mid: #5B21B6;
-        --ad-purple-bright: #7C3AED;
         --ad-crimson-dark: #881337;
         --ad-crimson-bright: #E11D48;
         --ad-slate-900: #0F172A;
-        --ad-slate-700: #334155;
-        --ad-slate-500: #64748B;
-        --ad-border: #D5DCE8;
+    }
+
+    @keyframes pulseRedBorder {
+        0%   { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55); }
+        70%  { box-shadow: 0 0 0 11px rgba(225, 29, 72, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+
+    @keyframes pulseAmberBorder {
+        0%   { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45); }
+        70%  { box-shadow: 0 0 0 9px rgba(217, 119, 6, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
     }
 
     html, body, [class*="css"] {
@@ -54,9 +62,7 @@ st.markdown("""
         max-width: 1420px;
     }
 
-    /* ==========================================================================
-       MODAL SOBREPOSTO COM FUNDO FOSCO (ESTILO SITE AD RASTREAMENTO)
-    ========================================================================== */
+    /* Modal Sobreposto com Fundo Fosco (Estilo Site AD Rastreamento) */
     [data-testid="stDialog"],
     div[data-baseweb="modal"] > div:first-child {
         background-color: rgba(15, 23, 42, 0.58) !important;
@@ -73,19 +79,19 @@ st.markdown("""
         padding: 8px 12px !important;
     }
 
-    /* ==========================================================================
-       CABEÇALHO EXECUTIVO METÁLICO
-    ========================================================================== */
+    /* Cabeçalho Executivo Metálico */
     .ad-header {
         background: linear-gradient(125deg, #16072B 0%, #3B0F70 38%, #7E1045 75%, #B91C1C 100%);
-        padding: 22px 30px;
+        padding: 20px 28px;
         border-radius: 16px;
         color: #FFFFFF;
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
         box-shadow: 0 12px 32px rgba(28, 10, 56, 0.28), inset 0 1px 0 rgba(255,255,255,0.22);
-        margin-bottom: 20px;
+        margin-bottom: 18px;
         border: 1px solid rgba(255, 255, 255, 0.16);
         position: relative;
         overflow: hidden;
@@ -93,18 +99,12 @@ st.markdown("""
     .ad-header::after {
         content: "";
         position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
+        top: 0; left: 0; right: 0;
         height: 3px;
         background: linear-gradient(90deg, #A78BFA 0%, #F43F5E 50%, #FDE047 100%);
         opacity: 0.85;
     }
-    .ad-logo-box {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-    }
+    .ad-logo-box { display: flex; align-items: center; gap: 18px; }
     .ad-badge-logo {
         background: linear-gradient(145deg, #FFFFFF 0%, #E2E8F0 100%);
         padding: 8px 16px;
@@ -118,7 +118,6 @@ st.markdown("""
     }
     .letter-a { color: #5B21B6; }
     .letter-d { color: #BE123C; }
-
     .ad-brand-title {
         font-family: 'Montserrat', sans-serif;
         font-size: 21px;
@@ -128,36 +127,78 @@ st.markdown("""
     }
     .ad-brand-sub {
         font-size: 12.5px;
-        color: rgba(255, 255, 255, 0.82);
+        color: rgba(255, 255, 255, 0.84);
         font-weight: 500;
         margin-top: 2px;
-        letter-spacing: 0.2px;
     }
-    .ad-header-right {
-        text-align: right;
-        background: rgba(255, 255, 255, 0.08);
-        padding: 10px 16px;
+    .ad-header-pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .hdr-pill {
+        background: rgba(255, 255, 255, 0.10);
+        padding: 8px 14px;
         border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        font-size: 12px;
+        font-weight: 700;
+        color: #FFFFFF;
         backdrop-filter: blur(6px);
     }
-    .ad-header-unit {
-        font-family: 'Montserrat', sans-serif;
-        font-size: 13px;
-        font-weight: 700;
-        letter-spacing: 0.3px;
-        color: #FFFFFF;
+    .hdr-pill-green {
+        background: rgba(16, 185, 129, 0.18);
+        border-color: rgba(52, 211, 153, 0.45);
+        color: #D1FAE5;
     }
-    .ad-header-date {
-        font-size: 11.5px;
-        color: rgba(255, 255, 255, 0.78);
-        margin-top: 2px;
-        font-weight: 600;
+    .dot-online {
+        display: inline-block;
+        width: 8px; height: 8px;
+        border-radius: 50%;
+        background: #34D399;
+        margin-right: 6px;
+        box-shadow: 0 0 8px #34D399;
     }
 
-    /* ==========================================================================
-       ABAS METÁLICAS
-    ========================================================================== */
+    /* Alertas Pulsantes no Topo */
+    .alert-banner-urgente {
+        background: linear-gradient(90deg, #9F1239 0%, #DC2626 55%, #B91C1C 100%);
+        color: #FFFFFF;
+        padding: 14px 20px;
+        border-radius: 14px;
+        border: 2px solid #FDA4AF;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        animation: pulseRedBorder 2.0s infinite;
+    }
+    .alert-banner-title {
+        font-family: 'Montserrat', sans-serif;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+    }
+    .alert-banner-desc {
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.92);
+        font-weight: 500;
+        margin-top: 2px;
+    }
+    .alert-banner-renov {
+        background: linear-gradient(90deg, #FFFBEB 0%, #FEF3C7 100%);
+        color: #92400E;
+        padding: 11px 18px;
+        border-radius: 12px;
+        border: 1px solid #F59E0B;
+        border-left: 5px solid #D97706;
+        margin-bottom: 14px;
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    /* Abas Metálicas */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
         background: linear-gradient(180deg, #DDE3EE 0%, #E9EEF6 100%);
@@ -169,7 +210,7 @@ st.markdown("""
     }
     .stTabs [data-baseweb="tab"] {
         border-radius: 10px;
-        padding: 10px 20px;
+        padding: 10px 18px;
         font-family: 'Plus Jakarta Sans', sans-serif;
         font-weight: 700;
         font-size: 13.5px;
@@ -188,19 +229,17 @@ st.markdown("""
         box-shadow: 0 4px 14px rgba(91, 33, 182, 0.35), inset 0 1px 0 rgba(255,255,255,0.25) !important;
         border: 1px solid rgba(255,255,255,0.18) !important;
     }
-    .stTabs [data-baseweb="tab-highlight"] {
-        display: none !important;
-    }
+    .stTabs [data-baseweb="tab-highlight"] { display: none !important; }
 
-    /* ==========================================================================
-       CARTÕES KPI INTERATIVOS (HOVER COM ELEVAÇÃO + MODAL SOBREPOSTO)
-    ========================================================================== */
+    /* Cartões KPI Interativos com Hover Elevado e Alerta Pulsante */
     .st-key-kpi_btn_faturamento button,
     .st-key-kpi_btn_repasses button,
+    .st-key-kpi_btn_repasses_urg button,
     .st-key-kpi_btn_receita button,
-    .st-key-kpi_btn_apolices button {
+    .st-key-kpi_btn_renovacoes button,
+    .st-key-kpi_btn_renovacoes_urg button {
         width: 100% !important;
-        min-height: 126px !important;
+        min-height: 128px !important;
         padding: 18px 20px !important;
         border-radius: 16px !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #F1F5FA 65%, #E7ECF5 100%) !important;
@@ -213,11 +252,23 @@ st.markdown("""
         transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease !important;
         cursor: pointer !important;
     }
-
     .st-key-kpi_btn_faturamento button { border-top: 4px solid #6D28D9 !important; }
     .st-key-kpi_btn_repasses button    { border-top: 4px solid #D97706 !important; }
-    .st-key-kpi_btn_receita button     { border-top: 4px solid #E11D48 !important; }
-    .st-key-kpi_btn_apolices button    { border-top: 4px solid #059669 !important; }
+    .st-key-kpi_btn_receita button     { border-top: 4px solid #059669 !important; }
+    .st-key-kpi_btn_renovacoes button  { border-top: 4px solid #3B82F6 !important; }
+
+    .st-key-kpi_btn_repasses_urg button {
+        background: linear-gradient(145deg, #FFF5F5 0%, #FFE4E6 100%) !important;
+        border: 2px solid #E11D48 !important;
+        border-top: 5px solid #BE123C !important;
+        animation: pulseRedBorder 2.0s infinite !important;
+    }
+    .st-key-kpi_btn_renovacoes_urg button {
+        background: linear-gradient(145deg, #FFFDF5 0%, #FEF3C7 100%) !important;
+        border: 2px solid #D97706 !important;
+        border-top: 5px solid #B45309 !important;
+        animation: pulseAmberBorder 2.4s infinite !important;
+    }
 
     .st-key-kpi_btn_faturamento button:hover {
         transform: translateY(-4px) scale(1.01) !important;
@@ -225,29 +276,33 @@ st.markdown("""
         border-color: #7C3AED !important;
         box-shadow: 0 14px 30px rgba(109, 40, 217, 0.22), 0 0 0 2px rgba(124, 58, 237, 0.16) !important;
     }
-    .st-key-kpi_btn_repasses button:hover {
+    .st-key-kpi_btn_repasses button:hover,
+    .st-key-kpi_btn_repasses_urg button:hover {
         transform: translateY(-4px) scale(1.01) !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 100%) !important;
-        border-color: #F59E0B !important;
-        box-shadow: 0 14px 30px rgba(217, 119, 6, 0.22), 0 0 0 2px rgba(245, 158, 11, 0.18) !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #FFE4E6 100%) !important;
+        border-color: #E11D48 !important;
+        box-shadow: 0 14px 30px rgba(225, 29, 72, 0.30) !important;
     }
     .st-key-kpi_btn_receita button:hover {
-        transform: translateY(-4px) scale(1.01) !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #FFF1F2 100%) !important;
-        border-color: #F43F5E !important;
-        box-shadow: 0 14px 30px rgba(225, 29, 72, 0.22), 0 0 0 2px rgba(244, 63, 94, 0.16) !important;
-    }
-    .st-key-kpi_btn_apolices button:hover {
         transform: translateY(-4px) scale(1.01) !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%) !important;
         border-color: #10B981 !important;
         box-shadow: 0 14px 30px rgba(5, 150, 105, 0.22), 0 0 0 2px rgba(16, 185, 129, 0.16) !important;
     }
+    .st-key-kpi_btn_renovacoes button:hover,
+    .st-key-kpi_btn_renovacoes_urg button:hover {
+        transform: translateY(-4px) scale(1.01) !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #FEF3C7 100%) !important;
+        border-color: #D97706 !important;
+        box-shadow: 0 14px 30px rgba(217, 119, 6, 0.26) !important;
+    }
 
     .st-key-kpi_btn_faturamento button p,
     .st-key-kpi_btn_repasses button p,
+    .st-key-kpi_btn_repasses_urg button p,
     .st-key-kpi_btn_receita button p,
-    .st-key-kpi_btn_apolices button p {
+    .st-key-kpi_btn_renovacoes button p,
+    .st-key-kpi_btn_renovacoes_urg button p {
         white-space: pre-line !important;
         text-align: left !important;
         width: 100% !important;
@@ -259,11 +314,15 @@ st.markdown("""
         line-height: 1.4 !important;
         margin: 0 !important;
     }
+    .st-key-kpi_btn_repasses_urg button p   { color: #9F1239 !important; }
+    .st-key-kpi_btn_renovacoes_urg button p { color: #92400E !important; }
 
     .st-key-kpi_btn_faturamento button p strong,
     .st-key-kpi_btn_repasses button p strong,
+    .st-key-kpi_btn_repasses_urg button p strong,
     .st-key-kpi_btn_receita button p strong,
-    .st-key-kpi_btn_apolices button p strong {
+    .st-key-kpi_btn_renovacoes button p strong,
+    .st-key-kpi_btn_renovacoes_urg button p strong {
         display: block !important;
         font-family: 'Montserrat', sans-serif !important;
         font-size: 26px !important;
@@ -272,29 +331,35 @@ st.markdown("""
         margin: 8px 0 6px 0 !important;
         line-height: 1.1 !important;
     }
-    .st-key-kpi_btn_faturamento button p strong { color: #5B21B6 !important; }
-    .st-key-kpi_btn_repasses button p strong    { color: #B45309 !important; }
-    .st-key-kpi_btn_receita button p strong     { color: #BE123C !important; }
-    .st-key-kpi_btn_apolices button p strong    { color: #047857 !important; }
+    .st-key-kpi_btn_faturamento button p strong    { color: #5B21B6 !important; }
+    .st-key-kpi_btn_repasses button p strong       { color: #B45309 !important; }
+    .st-key-kpi_btn_repasses_urg button p strong   { color: #BE123C !important; }
+    .st-key-kpi_btn_receita button p strong        { color: #047857 !important; }
+    .st-key-kpi_btn_renovacoes button p strong     { color: #1D4ED8 !important; }
+    .st-key-kpi_btn_renovacoes_urg button p strong { color: #B45309 !important; }
 
     .st-key-kpi_btn_faturamento button p em,
     .st-key-kpi_btn_repasses button p em,
+    .st-key-kpi_btn_repasses_urg button p em,
     .st-key-kpi_btn_receita button p em,
-    .st-key-kpi_btn_apolices button p em {
+    .st-key-kpi_btn_renovacoes button p em,
+    .st-key-kpi_btn_renovacoes_urg button p em {
         display: block !important;
         font-style: normal !important;
         font-size: 11.5px !important;
-        font-weight: 600 !important;
+        font-weight: 700 !important;
         color: #64748B !important;
-        letter-spacing: 0.1px !important;
     }
+    .st-key-kpi_btn_repasses_urg button p em   { color: #BE123C !important; }
+    .st-key-kpi_btn_renovacoes_urg button p em { color: #B45309 !important; }
 
-    /* ==========================================================================
-       CARTÕES CLICÁVEIS DE CLIENTES & DEMONSTRATIVO (EFEITO ELEVAÇÃO HOVER)
-    ========================================================================== */
-    [class*="st-key-cli_card_"] button,
-    [class*="st-key-fin_card_"] button,
+    /* Cartões Clicáveis de Clientes (Normal e Vermelho Pulsante) */
+    [class*="st-key-cli_card_ok_"] button,
+    [class*="st-key-cli_card_urg_"] button,
+    [class*="st-key-fin_card_ok_"] button,
+    [class*="st-key-fin_card_urg_"] button,
     [class*="st-key-cart_card_"] button,
+    [class*="st-key-ren_card_"] button,
     .st-key-btn_demo_modal button {
         width: 100% !important;
         min-height: 70px !important;
@@ -311,30 +376,45 @@ st.markdown("""
         transition: transform 0.20s ease, box-shadow 0.20s ease, border-color 0.20s ease, background 0.20s ease !important;
         cursor: pointer !important;
     }
-
-    [class*="st-key-fin_card_"] button {
-        border-left-color: #BE123C !important;
+    [class*="st-key-cli_card_urg_"] button,
+    [class*="st-key-fin_card_urg_"] button {
+        background: linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%) !important;
+        border: 2px solid #E11D48 !important;
+        border-left: 6px solid #BE123C !important;
+        animation: pulseRedBorder 2.2s infinite !important;
     }
-
+    [class*="st-key-ren_card_"] button {
+        border-left: 5px solid #D97706 !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 100%) !important;
+    }
     .st-key-btn_demo_modal button {
         min-height: 58px !important;
         border-left: 4px solid #6D28D9 !important;
         background: linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 60%, #FFF1F2 100%) !important;
     }
 
-    [class*="st-key-cli_card_"] button:hover,
-    [class*="st-key-fin_card_"] button:hover,
+    [class*="st-key-cli_card_ok_"] button:hover,
+    [class*="st-key-fin_card_ok_"] button:hover,
     [class*="st-key-cart_card_"] button:hover,
+    [class*="st-key-ren_card_"] button:hover,
     .st-key-btn_demo_modal button:hover {
         transform: translateY(-3px) scale(1.005) !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 100%) !important;
         border-color: #7C3AED !important;
         box-shadow: 0 12px 26px rgba(91, 33, 182, 0.18), 0 0 0 2px rgba(124, 58, 237, 0.14) !important;
     }
+    [class*="st-key-cli_card_urg_"] button:hover,
+    [class*="st-key-fin_card_urg_"] button:hover {
+        transform: translateY(-3px) scale(1.006) !important;
+        background: linear-gradient(135deg, #FFE4E6 0%, #FECDD3 100%) !important;
+        border-color: #9F1239 !important;
+        box-shadow: 0 12px 28px rgba(225, 29, 72, 0.32) !important;
+    }
 
     [class*="st-key-cli_card_"] button p,
     [class*="st-key-fin_card_"] button p,
     [class*="st-key-cart_card_"] button p,
+    [class*="st-key-ren_card_"] button p,
     .st-key-btn_demo_modal button p {
         white-space: pre-line !important;
         text-align: left !important;
@@ -346,20 +426,26 @@ st.markdown("""
         line-height: 1.55 !important;
         margin: 0 !important;
     }
+    [class*="st-key-cli_card_urg_"] button p,
+    [class*="st-key-fin_card_urg_"] button p { color: #881337 !important; }
 
     [class*="st-key-cli_card_"] button p strong,
     [class*="st-key-fin_card_"] button p strong,
     [class*="st-key-cart_card_"] button p strong,
+    [class*="st-key-ren_card_"] button p strong,
     .st-key-btn_demo_modal button p strong {
         font-family: 'Montserrat', sans-serif !important;
         font-size: 14.5px !important;
         font-weight: 800 !important;
         color: #1E1B4B !important;
     }
+    [class*="st-key-cli_card_urg_"] button p strong,
+    [class*="st-key-fin_card_urg_"] button p strong { color: #9F1239 !important; }
 
     [class*="st-key-cli_card_"] button p code,
     [class*="st-key-fin_card_"] button p code,
-    [class*="st-key-cart_card_"] button p code {
+    [class*="st-key-cart_card_"] button p code,
+    [class*="st-key-ren_card_"] button p code {
         background: #EDE9FE !important;
         color: #4C1D95 !important;
         padding: 2px 8px !important;
@@ -369,18 +455,30 @@ st.markdown("""
         font-weight: 800 !important;
         border: 1px solid #C4B5FD !important;
     }
+    [class*="st-key-cli_card_urg_"] button p code,
+    [class*="st-key-fin_card_urg_"] button p code {
+        background: #BE123C !important;
+        color: #FFFFFF !important;
+        border-color: #9F1239 !important;
+    }
 
     [class*="st-key-cli_card_"] button p em,
     [class*="st-key-fin_card_"] button p em,
     [class*="st-key-cart_card_"] button p em,
+    [class*="st-key-ren_card_"] button p em,
     .st-key-btn_demo_modal button p em {
         font-style: normal !important;
         font-size: 12px !important;
         font-weight: 600 !important;
         color: #64748B !important;
     }
+    [class*="st-key-cli_card_urg_"] button p em,
+    [class*="st-key-fin_card_urg_"] button p em {
+        color: #9F1239 !important;
+        font-weight: 700 !important;
+    }
 
-    /* Cartões KPI Estáticos (Outras Abas / Modais) */
+    /* KPIs Estáticos e Elementos Auxiliares */
     .kpi-card {
         background: linear-gradient(145deg, #FFFFFF 0%, #F1F5FA 65%, #E7ECF5 100%);
         border: 1px solid #CFD8E6;
@@ -392,132 +490,27 @@ st.markdown("""
     .kpi-accent-amber   { border-top: 4px solid #D97706; }
     .kpi-accent-crimson { border-top: 4px solid #E11D48; }
     .kpi-accent-emerald { border-top: 4px solid #059669; }
-
-    .kpi-label {
-        font-family: 'Plus Jakarta Sans', sans-serif;
-        font-size: 11px;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.7px;
-        color: #475569;
-        margin-bottom: 6px;
-    }
-    .kpi-value {
-        font-family: 'Montserrat', sans-serif;
-        font-size: 24px;
-        font-weight: 800;
-        letter-spacing: -0.5px;
-        color: #0F172A;
-        line-height: 1.15;
-    }
+    .kpi-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #475569; margin-bottom: 6px; }
+    .kpi-value { font-family: 'Montserrat', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: #0F172A; line-height: 1.15; }
     .kpi-value-purple  { color: #5B21B6; }
     .kpi-value-amber   { color: #B45309; }
     .kpi-value-crimson { color: #BE123C; }
     .kpi-value-emerald { color: #047857; }
+    .kpi-meta { font-size: 11.5px; font-weight: 500; color: #64748B; margin-top: 5px; }
 
-    .kpi-meta {
-        font-size: 11.5px;
-        font-weight: 500;
-        color: #64748B;
-        margin-top: 5px;
-    }
+    .sec-header { display: flex; align-items: center; justify-content: space-between; border-left: 4px solid #6D28D9; padding: 4px 0 4px 14px; margin: 8px 0 14px 0; }
+    .sec-header-crimson { border-left-color: #E11D48; }
+    .sec-header-amber   { border-left-color: #D97706; }
+    .sec-title { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 800; color: #1E1B4B; letter-spacing: -0.2px; margin: 0; }
+    .sec-sub   { font-size: 12px; color: #64748B; font-weight: 500; margin-top: 2px; }
 
-    /* Cabeçalho de Seção Limpo e Corporativo */
-    .sec-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-left: 4px solid #6D28D9;
-        padding: 4px 0 4px 14px;
-        margin: 8px 0 14px 0;
-    }
-    .sec-header-crimson {
-        border-left-color: #E11D48;
-    }
-    .sec-title {
-        font-family: 'Montserrat', sans-serif;
-        font-size: 16px;
-        font-weight: 800;
-        color: #1E1B4B;
-        letter-spacing: -0.2px;
-        margin: 0;
-    }
-    .sec-sub {
-        font-size: 12px;
-        color: #64748B;
-        font-weight: 500;
-        margin-top: 2px;
-    }
+    .pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; display: inline-block; vertical-align: middle; }
+    .pill-parcela { background: #EDE9FE; color: #4C1D95; border: 1px solid #C4B5FD; }
+    .pill-danger  { background: #FFE4E6; color: #9F1239; border: 1px solid #FDA4AF; }
+    .pill-warn    { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
+    .pill-info    { background: #E0E7FF; color: #3730A3; border: 1px solid #818CF8; }
+    .pill-success { background: #DCFCE7; color: #065F46; border: 1px solid #34D399; }
 
-    /* Faixas de Alerta Corporativas */
-    .alert-strip {
-        padding: 12px 18px;
-        border-radius: 12px;
-        margin-bottom: 10px;
-        font-size: 13px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
-    }
-    .alert-danger {
-        background: linear-gradient(90deg, #FFF1F2 0%, #FFE4E6 100%);
-        border: 1px solid #FDA4AF;
-        border-left: 5px solid #E11D48;
-        color: #9F1239;
-    }
-    .alert-warn {
-        background: linear-gradient(90deg, #FFFBEB 0%, #FEF3C7 100%);
-        border: 1px solid #FCD34D;
-        border-left: 5px solid #D97706;
-        color: #92400E;
-    }
-    .alert-info {
-        background: linear-gradient(90deg, #F5F3FF 0%, #EDE9FE 100%);
-        border: 1px solid #C4B5FD;
-        border-left: 5px solid #6D28D9;
-        color: #4C1D95;
-    }
-
-    /* Badges Corporativos Metálicos */
-    .pill {
-        padding: 3px 10px;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.3px;
-        text-transform: uppercase;
-        display: inline-block;
-        vertical-align: middle;
-    }
-    .pill-parcela {
-        background: linear-gradient(135deg, #EDE9FE 0%, #DDD6FE 100%);
-        color: #4C1D95;
-        border: 1px solid #C4B5FD;
-    }
-    .pill-danger {
-        background: linear-gradient(135deg, #FFE4E6 0%, #FECDD3 100%);
-        color: #9F1239;
-        border: 1px solid #FDA4AF;
-    }
-    .pill-warn {
-        background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
-        color: #92400E;
-        border: 1px solid #F59E0B;
-    }
-    .pill-info {
-        background: linear-gradient(135deg, #E0E7FF 0%, #C7D2FE 100%);
-        color: #3730A3;
-        border: 1px solid #818CF8;
-    }
-    .pill-success {
-        background: linear-gradient(135deg, #DCFCE7 0%, #BBF7D0 100%);
-        color: #065F46;
-        border: 1px solid #34D399;
-    }
-
-    /* Cartão Resumo Financeiro Vibrante (Tela de Cadastro) */
     .resumo-executivo {
         background: linear-gradient(135deg, #1E0B3B 0%, #5B21B6 52%, #BE123C 100%);
         color: #FFFFFF;
@@ -527,28 +520,9 @@ st.markdown("""
         border: 1px solid rgba(255,255,255,0.18);
         margin-top: 12px;
     }
-    .resumo-kicker {
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: 0.9px;
-        font-weight: 700;
-        color: rgba(255,255,255,0.78);
-    }
-    .resumo-total {
-        font-family: 'Montserrat', sans-serif;
-        font-size: 30px;
-        font-weight: 800;
-        margin: 6px 0 12px 0;
-        letter-spacing: -0.5px;
-    }
-    .resumo-grid {
-        background: rgba(15, 23, 42, 0.28);
-        padding: 12px 14px;
-        border-radius: 10px;
-        border: 1px solid rgba(255,255,255,0.14);
-        font-size: 12.5px;
-        line-height: 1.75;
-    }
+    .resumo-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; color: rgba(255,255,255,0.78); }
+    .resumo-total  { font-family: 'Montserrat', sans-serif; font-size: 30px; font-weight: 800; margin: 6px 0 12px 0; letter-spacing: -0.5px; }
+    .resumo-grid   { background: rgba(15, 23, 42, 0.28); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); font-size: 12.5px; line-height: 1.75; }
 
     .strip-acumulado {
         background: linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%);
@@ -563,21 +537,9 @@ st.markdown("""
         font-size: 12px;
         color: #334155;
     }
-    .strip-item-label {
-        font-size: 10.5px;
-        text-transform: uppercase;
-        font-weight: 700;
-        color: #64748B;
-        letter-spacing: 0.4px;
-    }
-    .strip-item-val {
-        font-family: 'Montserrat', sans-serif;
-        font-size: 14px;
-        font-weight: 800;
-        color: #0F172A;
-    }
+    .strip-item-label { font-size: 10.5px; text-transform: uppercase; font-weight: 700; color: #64748B; letter-spacing: 0.4px; }
+    .strip-item-val   { font-family: 'Montserrat', sans-serif; font-size: 14px; font-weight: 800; color: #0F172A; }
 
-    /* Containers e Botões Profissionais */
     [data-testid="stVerticalBlockBorderWrapper"] {
         background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
         border: 1px solid #D5DCE8 !important;
@@ -592,14 +554,10 @@ st.markdown("""
         border-radius: 10px !important;
         font-family: 'Plus Jakarta Sans', sans-serif !important;
         font-weight: 700 !important;
-        letter-spacing: 0.2px !important;
         box-shadow: 0 4px 14px rgba(159, 18, 57, 0.28) !important;
         transition: all 0.2s ease !important;
     }
-    .stButton > button[kind="primary"]:hover {
-        filter: brightness(1.08);
-        transform: translateY(-1px);
-    }
+    .stButton > button[kind="primary"]:hover { filter: brightness(1.08); transform: translateY(-1px); }
     .stButton > button[kind="secondary"] {
         background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%) !important;
         color: #1E293B !important;
@@ -608,18 +566,13 @@ st.markdown("""
         font-weight: 700 !important;
         transition: all 0.2s ease !important;
     }
-    .stButton > button[kind="secondary"]:hover {
-        border-color: #7C3AED !important;
-        color: #5B21B6 !important;
-    }
-
+    .stButton > button[kind="secondary"]:hover { border-color: #7C3AED !important; color: #5B21B6 !important; }
     .stTextInput input, .stNumberInput input, .stDateInput input, [data-baseweb="select"] > div {
         border-radius: 9px !important;
         border-color: #CBD5E1 !important;
         background-color: #FFFFFF !important;
         font-weight: 500 !important;
     }
-
     .empty-state {
         background: linear-gradient(145deg, #F8FAFC 0%, #EEF2F7 100%);
         border: 1px dashed #CBD5E1;
@@ -630,6 +583,16 @@ st.markdown("""
         font-size: 13.5px;
         font-weight: 600;
     }
+    .ad-footer {
+        margin-top: 24px;
+        padding-top: 12px;
+        border-top: 1px solid #CBD5E1;
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748B;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -638,9 +601,7 @@ st.markdown("""
 # ==============================================================================
 @st.cache_resource
 def init_supabase() -> Client:
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
-    return create_client(url, key)
+    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
 supabase = init_supabase()
 
@@ -691,13 +652,12 @@ def extrair_ano_modelo_texto(modelo_texto: str) -> str:
     return anos[-1] if anos else ""
 
 def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
-    """Consulta FIPE via Parallelum v2 com fallback BrasilAPI."""
     resultado = {"valor": 0.0, "modelo": "", "ano": "", "fonte": ""}
     cod_fmt = normalizar_codigo_fipe(codigo_fipe)
     if not cod_fmt:
         return resultado
 
-    headers = {"User-Agent": "AD-Gestao-Seguros/3.5"}
+    headers = {"User-Agent": "AD-Gestao-Seguros/4.0"}
     if cod_fmt.startswith("8"):
         tipos = ["motorcycles", "cars", "trucks"]
     elif cod_fmt.startswith("5"):
@@ -709,12 +669,11 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
         try:
             r = requests.get(
                 f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years",
-                headers=headers,
-                timeout=8
+                headers=headers, timeout=8
             )
             if r.status_code == 200:
                 anos = r.json()
-                if isinstance(anos, list) and len(anos) > 0:
+                if isinstance(anos, list) and anos:
                     alvo = None
                     if ano_modelo:
                         for item in anos:
@@ -727,33 +686,25 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
 
                     r2 = requests.get(
                         f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years/{alvo}",
-                        headers=headers,
-                        timeout=8
+                        headers=headers, timeout=8
                     )
                     if r2.status_code == 200:
                         info = r2.json()
                         val = parse_brl_float(info.get("price", ""))
                         if val > 0:
-                            marca = info.get("brand", "")
-                            mod = info.get("model", "")
-                            ano_r = info.get("modelYear", "")
                             resultado["valor"] = val
-                            resultado["modelo"] = f"{marca} {mod} - {ano_r}".strip()
-                            resultado["ano"] = str(ano_r)
+                            resultado["modelo"] = f"{info.get('brand', '')} {info.get('model', '')} - {info.get('modelYear', '')}".strip()
+                            resultado["ano"] = str(info.get("modelYear", ""))
                             resultado["fonte"] = "Parallelum FIPE"
                             return resultado
         except Exception:
             continue
 
     try:
-        rb = requests.get(
-            f"https://brasilapi.com.br/api/fipe/preco/v1/{cod_fmt}",
-            headers=headers,
-            timeout=8
-        )
+        rb = requests.get(f"https://brasilapi.com.br/api/fipe/preco/v1/{cod_fmt}", headers=headers, timeout=8)
         if rb.status_code == 200:
             itens = rb.json()
-            if isinstance(itens, list) and len(itens) > 0:
+            if isinstance(itens, list) and itens:
                 escolhido = None
                 if ano_modelo:
                     for it in itens:
@@ -765,17 +716,13 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
                     escolhido = nao_zero[0] if nao_zero else itens[0]
                 val = parse_brl_float(escolhido.get("valor", ""))
                 if val > 0:
-                    marca = escolhido.get("marca", "")
-                    mod = escolhido.get("modelo", "")
-                    ano_r = escolhido.get("anoModelo", "")
                     resultado["valor"] = val
-                    resultado["modelo"] = f"{marca} {mod} - {ano_r}".strip()
-                    resultado["ano"] = str(ano_r)
+                    resultado["modelo"] = f"{escolhido.get('marca', '')} {escolhido.get('modelo', '')} - {escolhido.get('anoModelo', '')}".strip()
+                    resultado["ano"] = str(escolhido.get("anoModelo", ""))
                     resultado["fonte"] = "BrasilAPI FIPE"
                     return resultado
     except Exception:
         pass
-
     return resultado
 
 def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
@@ -794,26 +741,13 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
 
     dados = {
         "seguradora": seg_detectada,
-        "numero_apolice": "",
-        "numero_proposta": "",
-        "cliente_nome": "",
-        "cliente_cpf": "",
-        "cliente_telefone": "",
-        "cliente_endereco": "",
-        "veiculo_modelo": "",
-        "veiculo_placa": "",
-        "veiculo_chassi": "",
-        "codigo_fipe": "",
-        "percentual_fipe": 100.0,
-        "cobertura_tipo": "Roubo/Furto Total",
-        "vigencia_inicio": date.today(),
-        "vigencia_fim": date.today() + timedelta(days=365),
-        "premio_liquido": 0.0,
-        "premio_total": 0.0,
-        "qtd_parcelas": 12,
-        "valor_seguro_mensal": 0.0,
-        "dia_vencimento_real": 15,
-        "parcelas_extraidas": []
+        "numero_apolice": "", "numero_proposta": "",
+        "cliente_nome": "", "cliente_cpf": "", "cliente_telefone": "", "cliente_endereco": "",
+        "veiculo_modelo": "", "veiculo_placa": "", "veiculo_chassi": "",
+        "codigo_fipe": "", "percentual_fipe": 100.0, "cobertura_tipo": "Roubo/Furto Total",
+        "vigencia_inicio": date.today(), "vigencia_fim": date.today() + timedelta(days=365),
+        "premio_liquido": 0.0, "premio_total": 0.0, "qtd_parcelas": 12,
+        "valor_seguro_mensal": 0.0, "dia_vencimento_real": 15, "parcelas_extraidas": []
     }
 
     m_apol = re.search(r"AP[ÓO]LICE\s*N[°º]?:\s*([0-9.-]+)", texto, re.I)
@@ -824,17 +758,12 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     if m_prop:
         dados["numero_proposta"] = m_prop.group(1).strip()
 
-    m_vig = re.search(
-        r"Data de Vig[êe]ncia:.*?(\d{2}/\d{2}/\d{4})\s*at[ée].*?(\d{2}/\d{2}/\d{4})",
-        texto, re.I | re.S
-    )
+    m_vig = re.search(r"Data de Vig[êe]ncia:.*?(\d{2}/\d{2}/\d{4})\s*at[ée].*?(\d{2}/\d{2}/\d{4})", texto, re.I | re.S)
     if m_vig:
         dados["vigencia_inicio"] = datetime.strptime(m_vig.group(1), "%d/%m/%Y").date()
         dados["vigencia_fim"] = datetime.strptime(m_vig.group(2), "%d/%m/%Y").date()
 
-    m_nome = re.search(r"PROPONENTE.*?Nome:\s*([A-ZÀ-Ú\s]+?)\n", texto, re.S)
-    if not m_nome:
-        m_nome = re.search(r"ESTIPULANTE.*?Nome:\s*([A-ZÀ-Ú\s]+?)\n", texto, re.S)
+    m_nome = re.search(r"PROPONENTE.*?Nome:\s*([A-ZÀ-Ú\s]+?)\n", texto, re.S) or re.search(r"ESTIPULANTE.*?Nome:\s*([A-ZÀ-Ú\s]+?)\n", texto, re.S)
     if m_nome:
         dados["cliente_nome"] = m_nome.group(1).strip().title()
 
@@ -885,19 +814,13 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     if m_ptot:
         dados["premio_total"] = parse_brl_float(m_ptot.group(1))
 
-    parcelas_found = re.findall(
-        r"(\d{1,2})[aª]\s*parcela:\s*R\$\s*([\d.,]+)\s*\|?\s*(\d{2}/\d{2}/\d{4})",
-        texto, re.I
-    )
+    parcelas_found = re.findall(r"(\d{1,2})[aª]\s*parcela:\s*R\$\s*([\d.,]+)\s*\|?\s*(\d{2}/\d{2}/\d{4})", texto, re.I)
     if parcelas_found:
-        lista_p = []
-        for num_s, val_s, dt_s in parcelas_found:
-            lista_p.append({
-                "numero": int(num_s),
-                "valor": parse_brl_float(val_s),
-                "vencimento": datetime.strptime(dt_s, "%d/%m/%Y").date().isoformat()
-            })
-        lista_p.sort(key=lambda x: x["numero"])
+        lista_p = sorted(
+            [{"numero": int(n), "valor": parse_brl_float(v), "vencimento": datetime.strptime(d, "%d/%m/%Y").date().isoformat()}
+             for n, v, d in parcelas_found],
+            key=lambda x: x["numero"]
+        )
         dados["parcelas_extraidas"] = lista_p
         dados["qtd_parcelas"] = len(lista_p)
         dados["valor_seguro_mensal"] = lista_p[1]["valor"] if len(lista_p) > 1 else lista_p[0]["valor"]
@@ -912,81 +835,56 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     return dados
 
 def gerar_cronograma_parcelas(
-    vigencia_inicio: date,
-    qtd_parcelas: int,
-    dia_vencimento: int,
-    valor_seguro: float,
-    valor_rastreador: float,
-    parcelas_extraidas: list = None,
-    parcelas_pagas_manual: int = 0
+    vigencia_inicio: date, qtd_parcelas: int, dia_vencimento: int,
+    valor_seguro: float, valor_rastreador: float,
+    parcelas_extraidas: list = None, parcelas_pagas_manual: int = 0
 ) -> list:
     cronograma = []
     if parcelas_extraidas and len(parcelas_extraidas) == qtd_parcelas:
         for idx, p in enumerate(parcelas_extraidas):
             v_seg = float(p["valor"])
-            v_tot = round(v_seg + valor_rastreador, 2)
             venc_str = str(p["vencimento"])[:10]
             ja_paga = idx < parcelas_pagas_manual
             cronograma.append({
-                "numero_parcela": int(p["numero"]),
-                "total_parcelas": int(qtd_parcelas),
-                "data_vencimento": venc_str,
-                "valor_seguro_real": v_seg,
+                "numero_parcela": int(p["numero"]), "total_parcelas": int(qtd_parcelas),
+                "data_vencimento": venc_str, "valor_seguro_real": v_seg,
                 "valor_rastreador": round(valor_rastreador, 2),
-                "valor_total_cliente": v_tot,
-                "cliente_pagou": ja_paga,
-                "data_pagamento_cliente": venc_str if ja_paga else None,
-                "repasse_seguradora_pago": ja_paga,
-                "data_repasse_seguradora": venc_str if ja_paga else None,
+                "valor_total_cliente": round(v_seg + valor_rastreador, 2),
+                "cliente_pagou": ja_paga, "data_pagamento_cliente": venc_str if ja_paga else None,
+                "repasse_seguradora_pago": ja_paga, "data_repasse_seguradora": venc_str if ja_paga else None,
             })
     else:
         for i in range(int(qtd_parcelas)):
-            venc = add_months(vigencia_inicio, i, int(dia_vencimento))
-            venc_str = venc.isoformat()
-            v_tot = round(valor_seguro + valor_rastreador, 2)
+            venc_str = add_months(vigencia_inicio, i, int(dia_vencimento)).isoformat()
             ja_paga = i < parcelas_pagas_manual
             cronograma.append({
-                "numero_parcela": i + 1,
-                "total_parcelas": int(qtd_parcelas),
-                "data_vencimento": venc_str,
-                "valor_seguro_real": round(valor_seguro, 2),
+                "numero_parcela": i + 1, "total_parcelas": int(qtd_parcelas),
+                "data_vencimento": venc_str, "valor_seguro_real": round(valor_seguro, 2),
                 "valor_rastreador": round(valor_rastreador, 2),
-                "valor_total_cliente": v_tot,
-                "cliente_pagou": ja_paga,
-                "data_pagamento_cliente": venc_str if ja_paga else None,
-                "repasse_seguradora_pago": ja_paga,
-                "data_repasse_seguradora": venc_str if ja_paga else None,
+                "valor_total_cliente": round(valor_seguro + valor_rastreador, 2),
+                "cliente_pagou": ja_paga, "data_pagamento_cliente": venc_str if ja_paga else None,
+                "repasse_seguradora_pago": ja_paga, "data_repasse_seguradora": venc_str if ja_paga else None,
             })
     return cronograma
 
 def calcular_resumo_apolice(ap_row, df_pa: pd.DataFrame) -> dict:
-    """Calcula acumulados já pagos, repassados e receita recorrente AD de uma apólice."""
     p_ap = df_pa[df_pa["apolice_id"] == ap_row["id"]] if not df_pa.empty else pd.DataFrame()
-
     tot_parc = len(p_ap) if not p_ap.empty else int(ap_row.get("qtd_parcelas") or 12)
     pagas_cli = p_ap[p_ap["cliente_pagou"]] if not p_ap.empty else pd.DataFrame()
     pendentes_cli = p_ap[~p_ap["cliente_pagou"]] if not p_ap.empty else pd.DataFrame()
     repassadas = p_ap[p_ap["repasse_seguradora_pago"]] if not p_ap.empty else pd.DataFrame()
 
-    qtd_pagas = len(pagas_cli)
-    recebido_cliente = float(pagas_cli["valor_total_cliente"].sum()) if not pagas_cli.empty else 0.0
-    repassado_seg = float(repassadas["valor_seguro_real"].sum()) if not repassadas.empty else 0.0
-    rastreador_recebido = float(pagas_cli["valor_rastreador"].sum()) if not pagas_cli.empty else 0.0
-    rastreador_previsto = float(p_ap["valor_rastreador"].sum()) if not p_ap.empty else 0.0
-    falta_receber = float(pendentes_cli["valor_total_cliente"].sum()) if not pendentes_cli.empty else 0.0
-
     return {
-        "qtd_pagas": qtd_pagas,
+        "qtd_pagas": len(pagas_cli),
         "tot_parc": tot_parc,
-        "recebido_cliente": round(recebido_cliente, 2),
-        "repassado_seg": round(repassado_seg, 2),
-        "rastreador_recebido": round(rastreador_recebido, 2),
-        "rastreador_previsto": round(rastreador_previsto, 2),
-        "falta_receber": round(falta_receber, 2),
+        "recebido_cliente": round(float(pagas_cli["valor_total_cliente"].sum()) if not pagas_cli.empty else 0.0, 2),
+        "repassado_seg": round(float(repassadas["valor_seguro_real"].sum()) if not repassadas.empty else 0.0, 2),
+        "rastreador_recebido": round(float(pagas_cli["valor_rastreador"].sum()) if not pagas_cli.empty else 0.0, 2),
+        "rastreador_previsto": round(float(p_ap["valor_rastreador"].sum()) if not p_ap.empty else 0.0, 2),
+        "falta_receber": round(float(pendentes_cli["valor_total_cliente"].sum()) if not pendentes_cli.empty else 0.0, 2),
     }
 
 def resetar_formulario_cadastro(mensagem_sucesso: str = ""):
-    """Força a recriação limpa de todos os campos e do anexador de PDF."""
     ver_atual = int(st.session_state.get("cad_form_ver", 0))
     for k in list(st.session_state.keys()):
         if k.startswith("cad_") or k.startswith("pdf_apolice_upload_") or k in ["ultimo_pdf_nome", "parcelas_pdf_atual"]:
@@ -1000,15 +898,20 @@ def status_vencimento_texto(dt_v: date, quitado: bool) -> str:
         return "Quitado"
     diff = (dt_v - hoje).days
     if diff < 0:
-        return f"Vencido ({abs(diff)}d)"
+        return f"VENCIDO HÁ {abs(diff)} DIA(S)"
     if diff == 0:
-        return "Vence Hoje"
-    if diff <= 2:
-        return f"Vence em {diff} dia(s)"
+        return "VENCE HOJE"
+    if diff == 1:
+        return "FALTA 1 DIA PARA VENCER"
+    if diff == 2:
+        return "FALTAM 2 DIAS PARA VENCER"
     return f"Vence {dt_v.strftime('%d/%m/%Y')}"
 
+def eh_parcela_urgente(dt_v: date, quitado: bool) -> bool:
+    return (not quitado) and ((dt_v - hoje).days <= 2)
+
 # ==============================================================================
-# CARREGAMENTO DE DADOS DO SUPABASE
+# CARREGAMENTO DE DADOS DO SUPABASE & APURAÇÃO DE ALERTAS
 # ==============================================================================
 @st.cache_data(ttl=15, show_spinner=False)
 def carregar_dados():
@@ -1026,9 +929,83 @@ def limpar_cache():
 df_apolices, df_parcelas = carregar_dados()
 hoje = date.today()
 
+alertas_vencidos, alertas_hoje, alertas_2dias = [], [], []
+if not df_parcelas.empty and not df_apolices.empty:
+    df_merge_alertas = df_parcelas.merge(df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap"))
+    for _, row in df_merge_alertas.iterrows():
+        if row["repasse_seguradora_pago"]:
+            continue
+        diff = (parse_date_safe(row["data_vencimento"]) - hoje).days
+        if diff < 0:
+            alertas_vencidos.append(row)
+        elif diff == 0:
+            alertas_hoje.append(row)
+        elif 1 <= diff <= 2:
+            alertas_2dias.append(row)
+
+lista_urgentes = alertas_vencidos + alertas_hoje + alertas_2dias
+tem_urgencia_parcela = len(lista_urgentes) > 0
+
+renovacoes_30d = []
+if not df_apolices.empty:
+    for _, ap_r in df_apolices.iterrows():
+        if str(ap_r.get("status_contrato", "Ativo")) == "Renovada":
+            continue
+        if (parse_date_safe(ap_r["vigencia_fim"]) - hoje).days <= 30:
+            renovacoes_30d.append(ap_r)
+
+if tem_urgencia_parcela and not st.session_state.get("toast_alerta_exibido"):
+    st.session_state["toast_alerta_exibido"] = True
+    st.toast(f"ATENÇÃO: {len(lista_urgentes)} parcela(s) de seguro vencida(s), vencendo hoje ou nos próximos 2 dias!")
+
+# === FIM DA PARTE 1 ===
 # ==============================================================================
 # JANELAS SOBREPOSTAS COM FUNDO FOSCO (@st.dialog)
 # ==============================================================================
+@st.dialog("Central de Alertas Urgentes — Parcelas de Seguro", width="large")
+def modal_alertas_urgentes():
+    st.caption("Parcelas vencidas, vencendo hoje ou faltando até 2 dias para vencer")
+    if not lista_urgentes:
+        st.success("Nenhuma parcela urgente no momento. Todos os vencimentos próximos estão em dia.")
+        return
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Vencidas", f"{len(alertas_vencidos)}")
+    m2.metric("Vencendo Hoje", f"{len(alertas_hoje)}")
+    m3.metric("Faltam 1 a 2 dias", f"{len(alertas_2dias)}")
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    for item in sorted(lista_urgentes, key=lambda x: str(x["data_vencimento"])):
+        dt_v = parse_date_safe(item["data_vencimento"])
+        diff = (dt_v - hoje).days
+        if diff < 0:
+            pill = f'<span class="pill pill-danger">Vencido há {abs(diff)}d ({dt_v.strftime("%d/%m")})</span>'
+        elif diff == 0:
+            pill = f'<span class="pill pill-danger">VENCE HOJE ({dt_v.strftime("%d/%m")})</span>'
+        else:
+            pill = f'<span class="pill pill-warn">Falta(m) {diff} dia(s) ({dt_v.strftime("%d/%m")})</span>'
+
+        c1, c2, c3 = st.columns([3.3, 2.2, 1.7])
+        with c1:
+            st.markdown(
+                f"**{item['cliente_nome']}** (`{item['veiculo_placa']}`) • {item['seguradora']}<br>"
+                f"<small>Parcela {int(item['numero_parcela']):02d}/{int(item['total_parcelas']):02d} • Seguro: {brl(item['valor_seguro_real'])} | Total: {brl(item['valor_total_cliente'])}</small>",
+                unsafe_allow_html=True
+            )
+        with c2:
+            st.markdown(pill, unsafe_allow_html=True)
+        with c3:
+            if st.button("Confirmar Pagamento", key=f"al_urg_pay_{item['id']}", type="primary", use_container_width=True):
+                supabase.table("seguros_parcelas").update({
+                    "cliente_pagou": True,
+                    "data_pagamento_cliente": hoje.isoformat(),
+                    "repasse_seguradora_pago": True,
+                    "data_repasse_seguradora": hoje.isoformat()
+                }).eq("id", item["id"]).execute()
+                limpar_cache()
+                st.rerun()
+        st.markdown("<hr style='margin:6px 0; border:none; border-top:1px solid #FECDD3;'>", unsafe_allow_html=True)
+
 @st.dialog("Detalhamento — Faturamento Mensal", width="large")
 def modal_faturamento_mensal():
     st.caption(f"Visão consolidada de todas as cobranças previstas para {hoje.strftime('%m/%Y')}")
@@ -1069,14 +1046,14 @@ def modal_faturamento_mensal():
 
 @st.dialog("Detalhamento — Repasses em Aberto (Seguradoras)", width="large")
 def modal_repasses_abertos():
-    st.caption("Boletos líquidos de seguro pendentes de quitação às seguradoras")
+    st.caption("Boletos líquidos de seguro pendentes de pagamento às seguradoras")
     if df_parcelas.empty or df_apolices.empty:
         st.info("Nenhum repasse pendente no momento.")
         return
 
     escopo = st.radio(
         "Escopo de visualização",
-        ["Apenas Mês Atual + Vencidos", "Todos os Repasses em Aberto"],
+        ["Urgentes (Vencidos / Hoje / 2 dias)", "Mês Atual + Vencidos", "Todos em Aberto"],
         horizontal=True,
         key="rad_modal_rep"
     )
@@ -1084,22 +1061,24 @@ def modal_repasses_abertos():
         df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")
     ).sort_values("data_vencimento")
 
-    if escopo == "Apenas Mês Atual + Vencidos":
+    if escopo == "Urgentes (Vencidos / Hoje / 2 dias)":
+        df_r = df_r[df_r["dt_venc"].dt.date <= (hoje + timedelta(days=2))]
+    elif escopo == "Mês Atual + Vencidos":
         ultimo_dia_mes = date(hoje.year, hoje.month, calendar.monthrange(hoje.year, hoje.month)[1])
         df_r = df_r[df_r["dt_venc"].dt.date <= ultimo_dia_mes]
 
     tot_rep = float(df_r["valor_seguro_real"].sum())
     qtd_venc = int((df_r["dt_venc"].dt.date < hoje).sum()) if not df_r.empty else 0
-    qtd_hoje = int((df_r["dt_venc"].dt.date == hoje).sum()) if not df_r.empty else 0
+    qtd_2d = int(((df_r["dt_venc"].dt.date >= hoje) & (df_r["dt_venc"].dt.date <= hoje + timedelta(days=2))).sum()) if not df_r.empty else 0
 
     r1, r2, r3 = st.columns(3)
     r1.metric("Líquido a Repassar", brl(tot_rep))
     r2.metric("Parcelas Vencidas", f"{qtd_venc}")
-    r3.metric("Vencendo Hoje", f"{qtd_hoje}")
+    r3.metric("Hoje ou Próximos 2 dias", f"{qtd_2d}")
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     if df_r.empty:
-        st.success("Todos os repasses deste período estão liquidados.")
+        st.success("Todos os repasses deste filtro estão liquidados.")
     else:
         for _, item in df_r.iterrows():
             dt_v = parse_date_safe(item["data_vencimento"])
@@ -1107,9 +1086,9 @@ def modal_repasses_abertos():
             if diff < 0:
                 st_txt = f'<span class="pill pill-danger">Vencido ({abs(diff)}d)</span>'
             elif diff == 0:
-                st_txt = '<span class="pill pill-warn">Vence Hoje</span>'
+                st_txt = '<span class="pill pill-danger">Vence Hoje</span>'
             elif diff <= 2:
-                st_txt = f'<span class="pill pill-info">Em {diff} dia(s)</span>'
+                st_txt = f'<span class="pill pill-warn">Falta(m) {diff} dia(s)</span>'
             else:
                 st_txt = f'<span class="pill pill-success">{dt_v.strftime("%d/%m/%Y")}</span>'
 
@@ -1170,47 +1149,80 @@ def modal_receita_ad():
         })
     st.dataframe(pd.DataFrame(linhas), use_container_width=True, hide_index=True)
 
-@st.dialog("Detalhamento — Carteira Ativa e Vigências", width="large")
-def modal_carteira_ativa():
-    st.caption("Resumo geral de apólices ativas e vencimentos de vigência próximos")
-    if df_apolices.empty:
-        st.info("Nenhuma apólice cadastrada.")
+@st.dialog("Renovações Próximas — Vigências de 12 Meses", width="large")
+def modal_renovacoes_proximas():
+    st.caption("Apólices vencidas ou a vencer nos próximos 30 dias (vigência anual)")
+    if not renovacoes_30d:
+        st.success("Nenhuma apólice com vigência vencendo nos próximos 30 dias.")
         return
 
-    linhas = []
-    ativas_cnt, venc30_cnt, vencidas_cnt = 0, 0, 0
-    for _, ap in df_apolices.iterrows():
+    for ap in sorted(renovacoes_30d, key=lambda x: str(x["vigencia_fim"])):
         dt_fim = parse_date_safe(ap["vigencia_fim"])
         dias = (dt_fim - hoje).days
         if dias < 0:
-            st_vig = f"Vencida ({abs(dias)}d)"
-            vencidas_cnt += 1
-        elif dias <= 30:
-            st_vig = f"Vence em {dias}d"
-            ativas_cnt += 1
-            venc30_cnt += 1
+            pill = f'<span class="pill pill-danger">Vigência Vencida há {abs(dias)}d</span>'
+        elif dias == 0:
+            pill = '<span class="pill pill-danger">Vigência Vence Hoje</span>'
         else:
-            st_vig = "Ativa"
-            ativas_cnt += 1
+            pill = f'<span class="pill pill-warn">Vence em {dias} dia(s) ({dt_fim.strftime("%d/%m/%Y")})</span>'
 
-        rs = calcular_resumo_apolice(ap, df_parcelas)
-        linhas.append({
-            "Cliente": ap["cliente_nome"],
-            "Placa": ap["veiculo_placa"],
-            "Seguradora": ap["seguradora"],
-            "Mensalidade": brl(ap["valor_total_cliente"]),
-            "Andamento": f"{rs['qtd_pagas']:02d}/{rs['tot_parc']:02d}",
-            "Término Vigência": dt_fim.strftime("%d/%m/%Y"),
-            "Status": st_vig
-        })
-
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Apólices Ativas", f"{ativas_cnt}")
-    c2.metric("Vencendo em 30 dias", f"{venc30_cnt}")
-    c3.metric("Vigências Encerradas", f"{vencidas_cnt}")
-
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    st.dataframe(pd.DataFrame(linhas), use_container_width=True, hide_index=True)
+        c1, c2, c3 = st.columns([3.3, 2.2, 1.5])
+        with c1:
+            st.markdown(
+                f"**{ap['cliente_nome']}** (`{ap['veiculo_placa']}`) • {ap['seguradora']}<br>"
+                f"<small>{ap['veiculo_modelo'] or 'Veículo'} • Mensalidade: {brl(ap['valor_total_cliente'])}</small>",
+                unsafe_allow_html=True
+            )
+        with c2:
+            st.markdown(pill, unsafe_allow_html=True)
+        with c3:
+            if st.button("Renovar +12m", key=f"mod_ren_fast_{ap['id']}", type="primary", use_container_width=True):
+                nova_vig_ini = dt_fim
+                nova_vig_fim = dt_fim + timedelta(days=365)
+                nova_ap = {
+                    "cliente_nome": ap["cliente_nome"],
+                    "cliente_cpf": ap["cliente_cpf"],
+                    "cliente_telefone": ap["cliente_telefone"],
+                    "cliente_endereco": ap["cliente_endereco"],
+                    "veiculo_modelo": ap["veiculo_modelo"],
+                    "veiculo_placa": ap["veiculo_placa"],
+                    "veiculo_chassi": ap["veiculo_chassi"],
+                    "codigo_fipe": ap["codigo_fipe"],
+                    "valor_fipe": float(ap["valor_fipe"] or 0),
+                    "percentual_fipe": float(ap["percentual_fipe"] or 100),
+                    "seguradora": ap["seguradora"],
+                    "numero_apolice": f"REN-{ap['numero_apolice'] or ''}",
+                    "numero_proposta": "",
+                    "cobertura_tipo": ap["cobertura_tipo"],
+                    "vigencia_inicio": nova_vig_ini.isoformat(),
+                    "vigencia_fim": nova_vig_fim.isoformat(),
+                    "premio_liquido": float(ap["premio_liquido"] or 0),
+                    "premio_total": float(ap["premio_total"] or 0),
+                    "qtd_parcelas": int(ap["qtd_parcelas"] or 12),
+                    "valor_seguro_mensal": float(ap["valor_seguro_mensal"]),
+                    "inclui_rastreador": bool(ap["inclui_rastreador"]),
+                    "valor_rastreador_mensal": float(ap["valor_rastreador_mensal"] or 0),
+                    "valor_total_cliente": float(ap["valor_total_cliente"]),
+                    "dia_vencimento_real": int(ap["dia_vencimento_real"]),
+                    "comissao_pct": 0.0,
+                    "comissao_valor": 0.0,
+                    "comissao_recebida": False,
+                    "status_contrato": "Ativo"
+                }
+                r_new = supabase.table("seguros_apolices").insert(nova_ap).execute()
+                if r_new.data:
+                    cid = r_new.data[0]["id"]
+                    cron = gerar_cronograma_parcelas(
+                        nova_vig_ini, int(ap["qtd_parcelas"] or 12), int(ap["dia_vencimento_real"]),
+                        float(ap["valor_seguro_mensal"]), float(ap["valor_rastreador_mensal"] or 0), None, 0
+                    )
+                    for cp in cron:
+                        cp["apolice_id"] = cid
+                    supabase.table("seguros_parcelas").insert(cron).execute()
+                    supabase.table("seguros_apolices").update({"status_contrato": "Renovada"}).eq("id", ap["id"]).execute()
+                    limpar_cache()
+                    st.rerun()
+        st.markdown("<hr style='margin:6px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
 
 @st.dialog("Demonstrativo Acumulado por Cliente (Com e Sem Rastreador)", width="large")
 def modal_demonstrativo_clientes():
@@ -1282,7 +1294,6 @@ def modal_cliente_completo(ap_id):
     </div>
     """, unsafe_allow_html=True)
 
-    # Faixa acumulada limpa (andamento, recebido, repassado, receita AD e saldo restante)
     st.markdown(f"""
     <div class="strip-acumulado">
         <div><div class="strip-item-label">Em Andamento</div><div class="strip-item-val">{res_ficha['qtd_pagas']:02d}/{res_ficha['tot_parc']:02d} pagas</div></div>
@@ -1310,14 +1321,20 @@ def modal_cliente_completo(ap_id):
                 for _, p in df_ab.iterrows():
                     dt_p = parse_date_safe(p["data_vencimento"])
                     st_lbl = status_vencimento_texto(dt_p, False)
-                    c1, c2, c3, c4 = st.columns([1.3, 1.8, 3.3, 1.8])
+                    urg = eh_parcela_urgente(dt_p, False)
+                    pill_cls = "pill-danger" if urg else "pill-parcela"
+                    c1, c2, c3, c4 = st.columns([1.3, 1.9, 3.2, 1.8])
                     with c1:
-                        st.markdown(f"<span class='pill pill-parcela'>Parc. {int(p['numero_parcela']):02d}/{int(p['total_parcelas']):02d}</span>", unsafe_allow_html=True)
+                        st.markdown(f"<span class='pill {pill_cls}'>Parc. {int(p['numero_parcela']):02d}/{int(p['total_parcelas']):02d}</span>", unsafe_allow_html=True)
                     with c2:
-                        st.markdown(f"**{dt_p.strftime('%d/%m/%Y')}**<br><small>{st_lbl}</small>", unsafe_allow_html=True)
+                        cor_dt = "#BE123C" if urg else "#0F172A"
+                        st.markdown(f"<span style='color:{cor_dt}; font-weight:800;'>{dt_p.strftime('%d/%m/%Y')}</span><br><small style='color:{cor_dt};'>{st_lbl}</small>", unsafe_allow_html=True)
                     with c3:
-                        det = f"Total: **{brl(p['valor_total_cliente'])}**<br><small>Repasse {ap_sel['seguradora']}: {brl(p['valor_seguro_real'])} | AD: {brl(p['valor_rastreador'])}</small>"
-                        st.markdown(det, unsafe_allow_html=True)
+                        st.markdown(
+                            f"Total: **{brl(p['valor_total_cliente'])}**<br>"
+                            f"<small>Repasse {ap_sel['seguradora']}: {brl(p['valor_seguro_real'])} | AD: {brl(p['valor_rastreador'])}</small>",
+                            unsafe_allow_html=True
+                        )
                     with c4:
                         if st.button("Confirmar Pagamento", key=f"mod_cli_pay_{p['id']}", type="primary", use_container_width=True):
                             supabase.table("seguros_parcelas").update({
@@ -1346,8 +1363,11 @@ def modal_cliente_completo(ap_id):
                     with c2:
                         st.markdown(f"**{dt_p.strftime('%d/%m/%Y')}**<br><small>Liquidada</small>", unsafe_allow_html=True)
                     with c3:
-                        det = f"Total: **{brl(p['valor_total_cliente'])}**<br><small>Repassado: {brl(p['valor_seguro_real'])} | Receita AD: {brl(p['valor_rastreador'])}</small>"
-                        st.markdown(det, unsafe_allow_html=True)
+                        st.markdown(
+                            f"Total: **{brl(p['valor_total_cliente'])}**<br>"
+                            f"<small>Repassado: {brl(p['valor_seguro_real'])} | Receita AD: {brl(p['valor_rastreador'])}</small>",
+                            unsafe_allow_html=True
+                        )
                     with c4:
                         if st.button("Estornar", key=f"mod_cli_unpay_{p['id']}", use_container_width=True):
                             supabase.table("seguros_parcelas").update({
@@ -1460,68 +1480,65 @@ def modal_cliente_completo(ap_id):
                     st.rerun()
 
 # ==============================================================================
-# CABEÇALHO CORPORATIVO & NOTIFICAÇÕES DE VENCIMENTO
+# CABEÇALHO CORPORATIVO & BANNER VERMELHO PULSANTE DE VENCIMENTOS
 # ==============================================================================
 st.markdown(f"""
 <div class="ad-header">
     <div class="ad-logo-box">
         <div class="ad-badge-logo"><span class="letter-a">A</span><span class="letter-d">D</span></div>
         <div>
-            <div class="ad-brand-title">AD Gestão de Seguros</div>
-            <div class="ad-brand-sub">AD Rastreamento Veicular • O caminho é seu, a responsabilidade é nossa</div>
+            <div class="ad-brand-title">AD Rastreamento Veicular</div>
+            <div class="ad-brand-sub">Gestão de Seguros • O caminho é seu, a responsabilidade é nossa</div>
         </div>
     </div>
-    <div class="ad-header-right">
-        <div class="ad-header-unit">AD Rastreamento • Controle Interno</div>
-        <div class="ad-header-date">Referência: {hoje.strftime('%d/%m/%Y')}</div>
+    <div class="ad-header-pills">
+        <div class="hdr-pill">AD Rastreamento • Controle Interno</div>
+        <div class="hdr-pill hdr-pill-green"><span class="dot-online"></span>Conectado ao Supabase</div>
+        <div class="hdr-pill">{hoje.strftime('%d/%m/%Y')}</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-alertas_2dias, alertas_hoje, alertas_vencidos = [], [], []
-if not df_parcelas.empty and not df_apolices.empty:
-    df_merge_alertas = df_parcelas.merge(df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap"))
-    for _, row in df_merge_alertas.iterrows():
-        if row["repasse_seguradora_pago"]:
-            continue
-        dt_v = parse_date_safe(row["data_vencimento"])
-        diff = (dt_v - hoje).days
-        if diff < 0 and not row["cliente_pagou"]:
-            alertas_vencidos.append(row)
-        elif diff == 0:
-            alertas_hoje.append(row)
-        elif 1 <= diff <= 2:
-            alertas_2dias.append(row)
+if tem_urgencia_parcela:
+    partes_msg = []
+    if alertas_vencidos:
+        partes_msg.append(f"{len(alertas_vencidos)} vencida(s)")
+    if alertas_hoje:
+        partes_msg.append(f"{len(alertas_hoje)} vencendo HOJE")
+    if alertas_2dias:
+        partes_msg.append(f"{len(alertas_2dias)} faltando 1 a 2 dias")
+    resumo_urg = " • ".join(partes_msg)
 
-if alertas_vencidos:
+    col_al_txt, col_al_btn = st.columns([4.4, 1.4], vertical_alignment="center")
+    with col_al_txt:
+        st.markdown(f"""
+        <div class="alert-banner-urgente">
+            <div>
+                <div class="alert-banner-title">ALERTA DE VENCIMENTO DE SEGURO — AÇÃO NECESSÁRIA</div>
+                <div class="alert-banner-desc">{resumo_urg}. Não deixe de efetuar o pagamento à seguradora.</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_al_btn:
+        if st.button(f"Ver Alertas ({len(lista_urgentes)})", key="btn_abrir_central_alertas", type="primary", use_container_width=True):
+            modal_alertas_urgentes()
+
+if renovacoes_30d:
     st.markdown(
-        f'<div class="alert-strip alert-danger">'
-        f'<span>PENDÊNCIA CRÍTICA: {len(alertas_vencidos)} parcela(s) vencida(s) aguardando pagamento.</span>'
-        f'<span>Conferir antes do repasse</span></div>',
-        unsafe_allow_html=True
-    )
-if alertas_hoje:
-    st.markdown(
-        f'<div class="alert-strip alert-warn">'
-        f'<span>VENCIMENTO HOJE ({hoje.strftime("%d/%m")}): {len(alertas_hoje)} seguro(s) com vencimento nesta data.</span>'
-        f'<span>Confirmar pagamento e repasse</span></div>',
-        unsafe_allow_html=True
-    )
-if alertas_2dias:
-    st.markdown(
-        f'<div class="alert-strip alert-info">'
-        f'<span>AVISO PROGRAMADO: {len(alertas_2dias)} parcela(s) com vencimento nos próximos 2 dias.</span>'
-        f'<span>Monitoramento preventivo</span></div>',
+        f'<div class="alert-banner-renov">'
+        f'<span>RENOVAÇÕES PRÓXIMAS: {len(renovacoes_30d)} apólice(s) com vigência anual vencendo nos próximos 30 dias ou encerrada(s).</span>'
+        f'<span>Acesse o cartão ou a aba Renovações Próximas</span></div>',
         unsafe_allow_html=True
     )
 
 # ==============================================================================
-# NAVEGAÇÃO PRINCIPAL (5 ABAS EXECUTIVAS)
+# NAVEGAÇÃO PRINCIPAL (6 ABAS EXECUTIVAS)
 # ==============================================================================
-tab_painel, tab_cadastro, tab_mensal, tab_carteira, tab_backup = st.tabs([
+tab_painel, tab_cadastro, tab_mensal, tab_renovacoes, tab_carteira, tab_backup = st.tabs([
     "Painel Executivo",
     "Nova Apólice",
     "Financeiro & Repasses",
+    "Renovações Próximas",
     "Carteira de Apólices",
     "Backup & Sistema"
 ])
@@ -1536,7 +1553,6 @@ with tab_painel:
     total_cobrado_mes = 0.0
     total_repasse_pendente = 0.0
     receita_rastreador_mes = 0.0
-    qtd_apolices_ativas = 0
 
     if not df_parcelas.empty:
         parc_mes = df_parcelas[
@@ -1547,9 +1563,6 @@ with tab_painel:
         total_repasse_pendente = float(parc_mes[~parc_mes["repasse_seguradora_pago"]]["valor_seguro_real"].sum())
         receita_rastreador_mes = float(parc_mes["valor_rastreador"].sum())
 
-    if not df_apolices.empty:
-        qtd_apolices_ativas = int(df_apolices["vigencia_fim"].apply(lambda d: parse_date_safe(d) >= hoje).sum())
-
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         if st.button(
@@ -1559,9 +1572,11 @@ with tab_painel:
         ):
             modal_faturamento_mensal()
     with c2:
+        chave_rep = "kpi_btn_repasses_urg" if tem_urgencia_parcela else "kpi_btn_repasses"
+        sub_rep = f"ATENÇÃO: {len(lista_urgentes)} parcela(s) vencida(s)/próxima(s)" if tem_urgencia_parcela else "Clique para ver e quitar repasses"
         if st.button(
-            f"REPASSES EM ABERTO\n**{brl(total_repasse_pendente)}**\n*Clique para ver e quitar repasses*",
-            key="kpi_btn_repasses",
+            f"REPASSES EM ABERTO\n**{brl(total_repasse_pendente)}**\n*{sub_rep}*",
+            key=chave_rep,
             use_container_width=True
         ):
             modal_repasses_abertos()
@@ -1573,12 +1588,15 @@ with tab_painel:
         ):
             modal_receita_ad()
     with c4:
+        qtd_ren = len(renovacoes_30d)
+        chave_ren = "kpi_btn_renovacoes_urg" if qtd_ren > 0 else "kpi_btn_renovacoes"
+        sub_ren = "Próximos 30 dias (Vigência 12 meses)" if qtd_ren > 0 else "Nenhuma vigência vencendo em 30d"
         if st.button(
-            f"APÓLICES ATIVAS\n**{qtd_apolices_ativas} contrato(s)**\n*Clique para ver vigências e status*",
-            key="kpi_btn_apolices",
+            f"RENOVAÇÕES PRÓXIMAS\n**{qtd_ren} apólice(s)**\n*{sub_ren}*",
+            key=chave_ren,
             use_container_width=True
         ):
-            modal_carteira_ativa()
+            modal_renovacoes_proximas()
 
     st.markdown("<div style='height:18px;'></div>", unsafe_allow_html=True)
 
@@ -1589,7 +1607,7 @@ with tab_painel:
             <div class="sec-header">
                 <div>
                     <div class="sec-title">Demonstrativo Financeiro Mensal</div>
-                    <div class="sec-sub">Evolução de repasses às seguradoras e receita própria AD nos últimos 6 meses</div>
+                    <div class="sec-sub">Evolução de repasses às seguradoras e receita própria AD (Últimos 6 meses)</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -1607,7 +1625,7 @@ with tab_painel:
                         name="Repasse Seguradoras",
                         x=resumo_m["MesRef"],
                         y=resumo_m["valor_seguro_real"],
-                        marker=dict(color="#5B21B6", line=dict(color="#3B0F70", width=1)),
+                        marker=dict(color="#3B1D5E", line=dict(color="#240B47", width=1)),
                         text=[brl(v) for v in resumo_m["valor_seguro_real"]],
                         textposition="outside"
                     ),
@@ -1615,14 +1633,14 @@ with tab_painel:
                         name="Receita Própria AD",
                         x=resumo_m["MesRef"],
                         y=resumo_m["valor_rastreador"],
-                        marker=dict(color="#E11D48", line=dict(color="#9F1239", width=1)),
+                        marker=dict(color="#BE123C", line=dict(color="#881337", width=1)),
                         text=[brl(v) for v in resumo_m["valor_rastreador"]],
                         textposition="outside"
                     )
                 ])
                 fig1.update_layout(
                     barmode="group",
-                    height=320,
+                    height=315,
                     margin=dict(l=12, r=12, t=30, b=16),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
@@ -1637,65 +1655,59 @@ with tab_painel:
 
     with g2:
         with st.container(border=True):
-            gh_esq, gh_dir = st.columns([2.2, 1.4])
-            with gh_esq:
-                st.markdown("""
-                <div class="sec-header sec-header-crimson">
-                    <div>
-                        <div class="sec-title">Repasse Líquido por Seguradora</div>
-                        <div class="sec-sub">Valor líquido de seguro destinado a cada seguradora</div>
-                    </div>
+            st.markdown("""
+            <div class="sec-header sec-header-crimson">
+                <div>
+                    <div class="sec-title">Vendas por Seguradora</div>
+                    <div class="sec-sub">Volume líquido de seguros vendidos por seguradora parceira (Suhai, Ituran e Outras)</div>
                 </div>
-                """, unsafe_allow_html=True)
-            with gh_dir:
-                visao_seg = st.selectbox(
-                    "Visão",
-                    ["Líquido a Receber (Em Aberto)", "Total Líquido (Geral)"],
-                    key="sel_visao_seg_liq",
-                    label_visibility="collapsed"
+            </div>
+            """, unsafe_allow_html=True)
+
+            if not df_apolices.empty:
+                df_vendas_seg = df_apolices.copy()
+                soma_real_ap = df_parcelas.groupby("apolice_id")["valor_seguro_real"].sum().to_dict() if not df_parcelas.empty else {}
+                df_vendas_seg["volume_seguro"] = df_vendas_seg.apply(
+                    lambda r: float(soma_real_ap.get(r["id"], 0.0)) if float(soma_real_ap.get(r["id"], 0.0)) > 0 else float(r["premio_total"] or 0.0),
+                    axis=1
                 )
 
-            if not df_parcelas.empty and not df_apolices.empty:
-                df_sp = df_parcelas.merge(
-                    df_apolices[["id", "seguradora"]],
-                    left_on="apolice_id",
-                    right_on="id",
-                    suffixes=("", "_ap")
-                )
-                if visao_seg == "Líquido a Receber (Em Aberto)":
-                    df_sp = df_sp[~df_sp["repasse_seguradora_pago"]]
+                resumo_vendas = df_vendas_seg.groupby("seguradora", as_index=False).agg(
+                    qtd_vendas=("id", "count"),
+                    volume_liquido=("volume_seguro", "sum")
+                ).sort_values("volume_liquido", ascending=False)
 
-                resumo_seg = df_sp.groupby("seguradora", as_index=False)["valor_seguro_real"].sum().sort_values("valor_seguro_real", ascending=False)
+                paleta_vendas = ["#6B1D5C", "#9F1239", "#3B0F70", "#BE123C", "#4C1D95", "#881337"]
+                cores_bar = [paleta_vendas[i % len(paleta_vendas)] for i in range(len(resumo_vendas))]
+                rotulos_bar = [
+                    f"{brl(row['volume_liquido'])} ({int(row['qtd_vendas'])})"
+                    for _, row in resumo_vendas.iterrows()
+                ]
 
-                if resumo_seg.empty:
-                    st.markdown('<div class="empty-state">Todos os repasses líquidos às seguradoras estão quitados.</div>', unsafe_allow_html=True)
-                else:
-                    paleta_seg = ["#5B21B6", "#BE123C", "#1D4ED8", "#047857", "#B45309", "#4338CA"]
-                    cores_bar = [paleta_seg[i % len(paleta_seg)] for i in range(len(resumo_seg))]
-                    fig2 = go.Figure(data=[
-                        go.Bar(
-                            name="Repasse Líquido",
-                            x=resumo_seg["seguradora"],
-                            y=resumo_seg["valor_seguro_real"],
-                            marker=dict(color=cores_bar, line=dict(color="#1E1B4B", width=1)),
-                            text=[brl(v) for v in resumo_seg["valor_seguro_real"]],
-                            textposition="outside",
-                            width=0.45
-                        )
-                    ])
-                    fig2.update_layout(
-                        height=300,
-                        margin=dict(l=12, r=12, t=26, b=16),
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                        font=dict(family="Plus Jakarta Sans", size=12, color="#334155"),
-                        yaxis=dict(gridcolor="#E2E8F0", zeroline=False),
-                        xaxis=dict(showgrid=False),
-                        showlegend=False
+                fig2 = go.Figure(data=[
+                    go.Bar(
+                        name="Vendas por Seguradora",
+                        x=resumo_vendas["seguradora"],
+                        y=resumo_vendas["volume_liquido"],
+                        marker=dict(color=cores_bar, line=dict(color="#240B47", width=1)),
+                        text=rotulos_bar,
+                        textposition="outside",
+                        width=0.48
                     )
-                    st.plotly_chart(fig2, use_container_width=True)
+                ])
+                fig2.update_layout(
+                    height=315,
+                    margin=dict(l=12, r=12, t=30, b=16),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    font=dict(family="Plus Jakarta Sans", size=12, color="#334155"),
+                    yaxis=dict(gridcolor="#E2E8F0", zeroline=False),
+                    xaxis=dict(showgrid=False),
+                    showlegend=False
+                )
+                st.plotly_chart(fig2, use_container_width=True)
             else:
-                st.markdown('<div class="empty-state">Nenhuma apólice registrada até o momento.</div>', unsafe_allow_html=True)
+                st.markdown('<div class="empty-state">Nenhuma venda registrada até o momento.</div>', unsafe_allow_html=True)
 
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
@@ -1706,7 +1718,7 @@ with tab_painel:
             <div class="sec-header">
                 <div>
                     <div class="sec-title">Agenda de Vencimentos por Cliente</div>
-                    <div class="sec-sub">Clique sobre o cliente para abrir vencimentos futuros, parcelas quitadas e resumo completo</div>
+                    <div class="sec-sub">Clientes com vencimento em até 2 dias, hoje ou vencidos ficam em vermelho pulsante — clique no cliente para abrir os detalhes</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -1735,14 +1747,16 @@ with tab_painel:
                     prox = grupo.iloc[0]
                     dt_v = parse_date_safe(prox["data_vencimento"])
                     st_lbl = status_vencimento_texto(dt_v, False)
+                    urg = eh_parcela_urgente(dt_v, False)
+                    prefixo_key = "cli_card_urg_" if urg else "cli_card_ok_"
 
-                    col_card, col_btn = st.columns([4.7, 1.3], vertical_alignment="center")
+                    col_card, col_btn = st.columns([4.6, 1.4], vertical_alignment="center")
                     with col_card:
                         label_card = (
                             f"**{prox['cliente_nome']}**   `{prox['veiculo_placa']}`   •   {prox['seguradora']}\n"
                             f"*Parcela {int(prox['numero_parcela']):02d}/{int(prox['total_parcelas']):02d} ({len(grupo)} em aberto)  •  {st_lbl}  •  Total: {brl(prox['valor_total_cliente'])}  •  Clique para abrir*"
                         )
-                        if st.button(label_card, key=f"cli_card_{ap_id}", use_container_width=True):
+                        if st.button(label_card, key=f"{prefixo_key}{ap_id}", use_container_width=True):
                             modal_cliente_completo(ap_id)
                     with col_btn:
                         if st.button(f"Quitar • {brl(prox['valor_total_cliente'])}", key=f"cli_quit_{prox['id']}", type="primary", use_container_width=True):
@@ -1757,6 +1771,7 @@ with tab_painel:
         else:
             st.markdown('<div class="empty-state">Nenhum vencimento pendente registrado.</div>', unsafe_allow_html=True)
 
+# === FIM DA PARTE 2 ===
 # ==============================================================================
 # ABA 2: NOVA APÓLICE (IMPORTAÇÃO PDF + FIPE + OUTRA SEGURADORA + LIMPEZA TOTAL)
 # ==============================================================================
@@ -1767,7 +1782,6 @@ with tab_cadastro:
         msg_ok = st.session_state.pop("cad_flash_ok")
         st.success(msg_ok)
 
-    # Lista dinâmica de seguradoras (inclui qualquer nova seguradora já cadastrada)
     segs_padrao = ["Suhai Seguradora", "Ituran Brasil", "Tokio Marine", "Porto Seguro"]
     segs_banco = sorted([
         s for s in (df_apolices["seguradora"].dropna().unique().tolist() if not df_apolices.empty else [])
@@ -1966,7 +1980,7 @@ with tab_cadastro:
             if seg_sel == "Outra Seguradora":
                 seguradora = st.text_input(
                     "Nome da Nova Seguradora *",
-                    placeholder="Digite o nome da seguradora (ex: Allianz, HDI, Azul Seguros...)",
+                    placeholder="Digite o nome da seguradora",
                     key=f"cad_seg_custom_{ver}"
                 ).strip()
             else:
@@ -2148,13 +2162,12 @@ with tab_cadastro:
                         st.rerun()
 
 # ==============================================================================
-# ABA 3: FINANCEIRO & REPASSES (FLUXO UNIFICADO INTELIGENTE + CARTÕES CLICÁVEIS)
+# ABA 3: FINANCEIRO & REPASSES (FLUXO UNIFICADO INTELIGENTE)
 # ==============================================================================
 with tab_mensal:
     if df_parcelas.empty or df_apolices.empty:
         st.markdown('<div class="empty-state">Nenhuma parcela disponível. Registre uma apólice na aba Nova Apólice.</div>', unsafe_allow_html=True)
     else:
-        # Seletor de escopo para a Posição Financeira Acumulada (Todos ou 1 cliente específico)
         pf_esq, pf_dir = st.columns([2.6, 1.8], vertical_alignment="center")
         with pf_esq:
             st.markdown("""
@@ -2219,7 +2232,6 @@ with tab_mensal:
 
         st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-        # Botão interativo com elevação que abre o Demonstrativo por Cliente em Modal Sobreposto
         if st.button(
             "**Demonstrativo Acumulado por Cliente (Com e Sem Rastreador)**\n*Clique para abrir a tabela consolidada completa sobreposta na tela*",
             key="btn_demo_modal",
@@ -2251,7 +2263,7 @@ with tab_mensal:
                 anos_disp = sorted(list(set(df_parcelas["dt_venc"].dt.year.tolist() + [hoje.year])))
                 ano_sel = st.selectbox("Ano", anos_disp, index=anos_disp.index(hoje.year))
             with fm3:
-                filtro_st = st.selectbox("Situação", ["Todos", "Em Aberto", "Quitados", "Vencidos"])
+                filtro_st = st.selectbox("Situação", ["Todos", "Em Aberto", "Quitados", "Vencidos / Urgentes (2 dias)"])
             with fm4:
                 busca_m = st.text_input("Pesquisar cliente, placa ou seguradora", key="busca_mensal").strip().lower()
 
@@ -2271,8 +2283,8 @@ with tab_mensal:
                 df_m = df_m[~df_m["cliente_pagou"]]
             elif filtro_st == "Quitados":
                 df_m = df_m[df_m["cliente_pagou"]]
-            elif filtro_st == "Vencidos":
-                df_m = df_m[(~df_m["cliente_pagou"]) & (df_m["dt_venc"].dt.date < hoje)]
+            elif filtro_st == "Vencidos / Urgentes (2 dias)":
+                df_m = df_m[(~df_m["cliente_pagou"]) & (df_m["dt_venc"].dt.date <= hoje + timedelta(days=2))]
 
             st.markdown("<hr style='margin:12px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
 
@@ -2283,6 +2295,8 @@ with tab_mensal:
                     dt_v = parse_date_safe(r["data_vencimento"])
                     quitado = bool(r["cliente_pagou"] and r["repasse_seguradora_pago"])
                     st_lbl = status_vencimento_texto(dt_v, quitado)
+                    urg = eh_parcela_urgente(dt_v, quitado)
+                    pref_fin = "fin_card_urg_" if urg else "fin_card_ok_"
 
                     col_card_m, col_acao_m = st.columns([4.5, 1.5], vertical_alignment="center")
                     with col_card_m:
@@ -2290,7 +2304,7 @@ with tab_mensal:
                             f"**{r['cliente_nome']}**   `{r['veiculo_placa']}`   •   {r['seguradora']}\n"
                             f"*Parcela {int(r['numero_parcela']):02d}/{int(r['total_parcelas']):02d}  •  {st_lbl}  •  Total: {brl(r['valor_total_cliente'])}  •  Clique para detalhes*"
                         )
-                        if st.button(lbl_fin, key=f"fin_card_{r['id']}", use_container_width=True):
+                        if st.button(lbl_fin, key=f"{pref_fin}{r['id']}", use_container_width=True):
                             modal_cliente_completo(r["apolice_id"])
                     with col_acao_m:
                         if quitado:
@@ -2315,7 +2329,144 @@ with tab_mensal:
                                 st.rerun()
 
 # ==============================================================================
-# ABA 4: CARTEIRA DE APÓLICES (CARTÕES INTERATIVOS + PRONTUÁRIO SOBREPOSTO)
+# ABA 4: RENOVAÇÕES PRÓXIMAS (VENCIMENTO DA VIGÊNCIA ANUAL DO SEGURO)
+# ==============================================================================
+with tab_renovacoes:
+    if df_apolices.empty:
+        st.markdown('<div class="empty-state">Nenhuma apólice registrada até o momento.</div>', unsafe_allow_html=True)
+    else:
+        df_ativas_ren = df_apolices[df_apolices["status_contrato"].fillna("Ativo") != "Renovada"].copy()
+        df_ativas_ren["dias_para_fim"] = df_ativas_ren["vigencia_fim"].apply(lambda d: (parse_date_safe(d) - hoje).days)
+
+        qtd_vencidas_ren = int((df_ativas_ren["dias_para_fim"] < 0).sum())
+        qtd_30d_ren = int(((df_ativas_ren["dias_para_fim"] >= 0) & (df_ativas_ren["dias_para_fim"] <= 30)).sum())
+        qtd_60d_ren = int(((df_ativas_ren["dias_para_fim"] > 30) & (df_ativas_ren["dias_para_fim"] <= 60)).sum())
+
+        rr1, rr2, rr3 = st.columns(3)
+        with rr1:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-crimson">
+                <div class="kpi-label">Vigências Vencidas</div>
+                <div class="kpi-value kpi-value-crimson">{qtd_vencidas_ren}</div>
+                <div class="kpi-meta">Renovação imediata necessária</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with rr2:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-amber">
+                <div class="kpi-label">Vencendo em 30 Dias</div>
+                <div class="kpi-value kpi-value-amber">{qtd_30d_ren}</div>
+                <div class="kpi-meta">Iniciar cotação de renovação</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with rr3:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-purple">
+                <div class="kpi-label">Vencendo em 31 a 60 Dias</div>
+                <div class="kpi-value kpi-value-purple">{qtd_60d_ren}</div>
+                <div class="kpi-meta">Acompanhamento programado</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+
+        with st.container(border=True):
+            rh_esq, rh_dir = st.columns([2.6, 1.8], vertical_alignment="center")
+            with rh_esq:
+                st.markdown("""
+                <div class="sec-header sec-header-amber">
+                    <div>
+                        <div class="sec-title">Controle de Renovação de Apólices (12 Meses)</div>
+                        <div class="sec-sub">Acompanhamento de vigências encerradas ou próximas do término — clique no cliente para abrir ou renove diretamente</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+            with rh_dir:
+                janela_ren = st.selectbox(
+                    "Janela de vencimento",
+                    ["Vencidas e Próximos 30 dias", "Próximos 60 dias", "Todas ordenadas por vencimento"],
+                    key="sel_janela_ren",
+                    label_visibility="collapsed"
+                )
+
+            df_ren_show = df_ativas_ren.sort_values("dias_para_fim")
+            if janela_ren == "Vencidas e Próximos 30 dias":
+                df_ren_show = df_ren_show[df_ren_show["dias_para_fim"] <= 30]
+            elif janela_ren == "Próximos 60 dias":
+                df_ren_show = df_ren_show[df_ren_show["dias_para_fim"] <= 60]
+
+            if df_ren_show.empty:
+                st.markdown('<div class="empty-state">Nenhuma apólice com vigência próxima do vencimento para o período selecionado.</div>', unsafe_allow_html=True)
+            else:
+                for _, ap in df_ren_show.iterrows():
+                    dt_fim = parse_date_safe(ap["vigencia_fim"])
+                    dias = int(ap["dias_para_fim"])
+                    if dias < 0:
+                        txt_prazo = f"VIGÊNCIA VENCIDA HÁ {abs(dias)} DIA(S) ({dt_fim.strftime('%d/%m/%Y')})"
+                    elif dias == 0:
+                        txt_prazo = f"VIGÊNCIA VENCE HOJE ({dt_fim.strftime('%d/%m/%Y')})"
+                    else:
+                        txt_prazo = f"Vence em {dias} dia(s) ({dt_fim.strftime('%d/%m/%Y')})"
+
+                    col_rc, col_rb = st.columns([4.6, 1.4], vertical_alignment="center")
+                    with col_rc:
+                        lbl_ren = (
+                            f"**{ap['cliente_nome']}**   `{ap['veiculo_placa']}`   •   {ap['seguradora']}\n"
+                            f"*{ap['veiculo_modelo'] or 'Veículo'}  •  {txt_prazo}  •  Mensalidade: {brl(ap['valor_total_cliente'])}*"
+                        )
+                        if st.button(lbl_ren, key=f"ren_card_{ap['id']}", use_container_width=True):
+                            modal_cliente_completo(ap["id"])
+                    with col_rb:
+                        if st.button("Renovar +12m", key=f"tab_ren_ok_{ap['id']}", type="primary", use_container_width=True):
+                            nova_vig_ini = dt_fim
+                            nova_vig_fim = dt_fim + timedelta(days=365)
+                            nova_ap = {
+                                "cliente_nome": ap["cliente_nome"],
+                                "cliente_cpf": ap["cliente_cpf"],
+                                "cliente_telefone": ap["cliente_telefone"],
+                                "cliente_endereco": ap["cliente_endereco"],
+                                "veiculo_modelo": ap["veiculo_modelo"],
+                                "veiculo_placa": ap["veiculo_placa"],
+                                "veiculo_chassi": ap["veiculo_chassi"],
+                                "codigo_fipe": ap["codigo_fipe"],
+                                "valor_fipe": float(ap["valor_fipe"] or 0),
+                                "percentual_fipe": float(ap["percentual_fipe"] or 100),
+                                "seguradora": ap["seguradora"],
+                                "numero_apolice": f"REN-{ap['numero_apolice'] or ''}",
+                                "numero_proposta": "",
+                                "cobertura_tipo": ap["cobertura_tipo"],
+                                "vigencia_inicio": nova_vig_ini.isoformat(),
+                                "vigencia_fim": nova_vig_fim.isoformat(),
+                                "premio_liquido": float(ap["premio_liquido"] or 0),
+                                "premio_total": float(ap["premio_total"] or 0),
+                                "qtd_parcelas": int(ap["qtd_parcelas"] or 12),
+                                "valor_seguro_mensal": float(ap["valor_seguro_mensal"]),
+                                "inclui_rastreador": bool(ap["inclui_rastreador"]),
+                                "valor_rastreador_mensal": float(ap["valor_rastreador_mensal"] or 0),
+                                "valor_total_cliente": float(ap["valor_total_cliente"]),
+                                "dia_vencimento_real": int(ap["dia_vencimento_real"]),
+                                "comissao_pct": 0.0,
+                                "comissao_valor": 0.0,
+                                "comissao_recebida": False,
+                                "status_contrato": "Ativo"
+                            }
+                            r_new = supabase.table("seguros_apolices").insert(nova_ap).execute()
+                            if r_new.data:
+                                cid = r_new.data[0]["id"]
+                                cron = gerar_cronograma_parcelas(
+                                    nova_vig_ini, int(ap["qtd_parcelas"] or 12), int(ap["dia_vencimento_real"]),
+                                    float(ap["valor_seguro_mensal"]), float(ap["valor_rastreador_mensal"] or 0), None, 0
+                                )
+                                for cp in cron:
+                                    cp["apolice_id"] = cid
+                                supabase.table("seguros_parcelas").insert(cron).execute()
+                                supabase.table("seguros_apolices").update({"status_contrato": "Renovada"}).eq("id", ap["id"]).execute()
+                                limpar_cache()
+                                st.success(f"Apólice de {ap['cliente_nome']} renovada por mais 12 meses.")
+                                st.rerun()
+
+# ==============================================================================
+# ABA 5: CARTEIRA DE APÓLICES
 # ==============================================================================
 with tab_carteira:
     if df_apolices.empty:
@@ -2385,7 +2536,7 @@ with tab_carteira:
                 st.markdown('<div class="empty-state">Nenhuma apólice corresponde aos critérios informados.</div>', unsafe_allow_html=True)
 
 # ==============================================================================
-# ABA 5: BACKUP & SISTEMA
+# ABA 6: BACKUP & SISTEMA
 # ==============================================================================
 with tab_backup:
     qtd_ap = len(df_apolices)
@@ -2498,3 +2649,13 @@ with tab_backup:
                 limpar_cache()
                 st.success(f"{len(ids_old)} contrato(s) antigo(s) removido(s) com segurança.")
                 st.rerun()
+
+# ==============================================================================
+# RODAPÉ CORPORATIVO
+# ==============================================================================
+st.markdown("""
+<div class="ad-footer">
+    <span>O caminho é seu, a responsabilidade é nossa</span>
+    <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
+</div>
+""", unsafe_allow_html=True)
