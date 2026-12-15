@@ -1,5 +1,7 @@
+import os
 import re
 import io
+import base64
 import calendar
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from datetime import datetime, date, timedelta
@@ -11,36 +13,39 @@ from pypdf import PdfReader
 from supabase import create_client, Client
 
 # ==============================================================================
-# CONFIGURAÇÃO DA PÁGINA & DESIGN EXECUTIVO METÁLICO — AD RASTREAMENTO
+# CONFIGURAÇÃO DA PÁGINA & DESIGN EXECUTIVO VIBRANTE — AD RASTREAMENTO VEICULAR
 # ==============================================================================
 st.set_page_config(
-    page_title="AD Gestão de Seguros | AD Rastreamento",
+    page_title="AD Gestão de Seguros | AD Rastreamento Veicular",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
     :root {
-        --ad-purple-dark: #240B47;
-        --ad-purple-mid: #5B21B6;
-        --ad-crimson-dark: #881337;
-        --ad-crimson-bright: #E11D48;
+        --ad-navy-deep: #0B1224;
+        --ad-navy-mid: #131E3A;
+        --ad-purple-vibrant: #7C1DC9;
+        --ad-purple-dark: #4B0A7A;
+        --ad-red-vibrant: #E5092B;
+        --ad-red-dark: #9B061E;
+        --ad-cyan-glow: #38BDF8;
         --ad-slate-900: #0F172A;
     }
 
     @keyframes pulseRedBorder {
-        0%   { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55); }
-        70%  { box-shadow: 0 0 0 11px rgba(225, 29, 72, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+        0%   { box-shadow: 0 0 0 0 rgba(229, 9, 43, 0.60); }
+        70%  { box-shadow: 0 0 0 12px rgba(229, 9, 43, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(229, 9, 43, 0); }
     }
 
     @keyframes pulseAmberBorder {
-        0%   { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45); }
-        70%  { box-shadow: 0 0 0 9px rgba(217, 119, 6, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); }
+        0%   { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.50); }
+        70%  { box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
     }
 
     html, body, [class*="css"] {
@@ -49,7 +54,7 @@ st.markdown("""
     }
 
     .stApp {
-        background: linear-gradient(160deg, #E5EAF3 0%, #F4F6FA 48%, #E9EDF5 100%);
+        background: linear-gradient(160deg, #E4EBF5 0%, #F4F7FC 48%, #E8EEF7 100%);
     }
 
     [data-testid="stHeaderActionElements"],
@@ -58,7 +63,7 @@ st.markdown("""
     }
 
     .block-container {
-        padding-top: 1.4rem !important;
+        padding-top: 1.3rem !important;
         padding-bottom: 2.5rem !important;
         max-width: 1440px;
     }
@@ -66,86 +71,103 @@ st.markdown("""
     /* Modal Sobreposto com Fundo Fosco */
     [data-testid="stDialog"],
     div[data-baseweb="modal"] > div:first-child {
-        background-color: rgba(15, 23, 42, 0.58) !important;
-        backdrop-filter: blur(9px) !important;
-        -webkit-backdrop-filter: blur(9px) !important;
+        background-color: rgba(11, 18, 36, 0.65) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
     }
     [data-testid="stDialog"] [role="dialog"],
     div[data-baseweb="modal"] [role="dialog"] {
-        background: linear-gradient(180deg, #FFFFFF 0%, #F4F6FA 100%) !important;
+        background: linear-gradient(180deg, #FFFFFF 0%, #F3F6FC 100%) !important;
         border-radius: 18px !important;
         border: 1px solid #CBD5E1 !important;
-        border-top: 5px solid #5B21B6 !important;
-        box-shadow: 0 28px 64px rgba(15, 23, 42, 0.40) !important;
+        border-top: 5px solid #7C1DC9 !important;
+        box-shadow: 0 28px 64px rgba(11, 18, 36, 0.45) !important;
         padding: 8px 12px !important;
     }
 
-    /* Cabeçalho Executivo Metálico */
+    /* Cabeçalho Oficial Tech-Navy + Logo AD Metálico Roxo/Vermelho + Brilho Ciano */
     .ad-header {
-        background: linear-gradient(125deg, #16072B 0%, #3B0F70 38%, #7E1045 75%, #B91C1C 100%);
-        padding: 20px 28px;
-        border-radius: 16px;
+        background:
+            radial-gradient(circle at 14% 50%, rgba(124, 29, 201, 0.30) 0%, transparent 42%),
+            radial-gradient(circle at 38% 20%, rgba(229, 9, 43, 0.24) 0%, transparent 40%),
+            radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.18) 0%, transparent 45%),
+            linear-gradient(130deg, #090F1E 0%, #111A33 48%, #1A1032 82%, #240B20 100%);
+        padding: 18px 26px;
+        border-radius: 18px;
         color: #FFFFFF;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
         gap: 14px;
-        box-shadow: 0 12px 32px rgba(28, 10, 56, 0.28), inset 0 1px 0 rgba(255,255,255,0.22);
+        box-shadow: 0 14px 36px rgba(11, 18, 36, 0.34), inset 0 1px 0 rgba(255,255,255,0.16);
         margin-bottom: 18px;
-        border: 1px solid rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.22);
         position: relative;
         overflow: hidden;
+    }
+    .ad-header::before {
+        content: "";
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 3.5px;
+        background: linear-gradient(90deg, #8B2CF5 0%, #E5092B 52%, #38BDF8 100%);
     }
     .ad-header::after {
         content: "";
         position: absolute;
-        top: 0; left: 0; right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, #A78BFA 0%, #F43F5E 50%, #FDE047 100%);
-        opacity: 0.85;
+        bottom: 0; left: 10%; right: 10%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.85) 50%, transparent 100%);
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.70);
     }
     .ad-logo-box { display: flex; align-items: center; gap: 18px; }
-    .ad-badge-logo {
-        background: linear-gradient(145deg, #FFFFFF 0%, #E2E8F0 100%);
-        padding: 8px 16px;
-        border-radius: 12px;
-        font-family: 'Montserrat', sans-serif;
-        font-weight: 800;
-        font-size: 24px;
-        letter-spacing: -1px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.30), inset 0 1px 0 #FFFFFF;
-        border: 1px solid rgba(255,255,255,0.8);
+    .ad-logo-wrap {
+        background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(28, 37, 65, 0.85) 100%);
+        padding: 6px 12px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
-    .letter-a { color: #5B21B6; }
-    .letter-d { color: #BE123C; }
     .ad-brand-title {
         font-family: 'Montserrat', sans-serif;
-        font-size: 21px;
-        font-weight: 800;
-        letter-spacing: -0.3px;
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
         line-height: 1.15;
+        color: #FFFFFF;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     }
     .ad-brand-sub {
         font-size: 12.5px;
-        color: rgba(255, 255, 255, 0.84);
-        font-weight: 500;
-        margin-top: 2px;
+        color: #CBD5E1;
+        font-weight: 600;
+        margin-top: 3px;
+    }
+    .ad-brand-glow-line {
+        width: 190px;
+        height: 2px;
+        margin-top: 5px;
+        background: linear-gradient(90deg, #38BDF8 0%, rgba(56, 189, 248, 0.25) 75%, transparent 100%);
+        box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
     }
     .ad-header-pills { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .hdr-pill {
-        background: rgba(255, 255, 255, 0.10);
+        background: rgba(255, 255, 255, 0.08);
         padding: 8px 14px;
         border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(148, 163, 184, 0.26);
         font-size: 12px;
         font-weight: 700;
-        color: #FFFFFF;
+        color: #F8FAFC;
         backdrop-filter: blur(6px);
     }
     .hdr-pill-green {
         background: rgba(16, 185, 129, 0.18);
-        border-color: rgba(52, 211, 153, 0.45);
+        border-color: rgba(52, 211, 153, 0.50);
         color: #D1FAE5;
     }
     .dot-online {
@@ -154,12 +176,12 @@ st.markdown("""
         border-radius: 50%;
         background: #34D399;
         margin-right: 6px;
-        box-shadow: 0 0 8px #34D399;
+        box-shadow: 0 0 10px #34D399;
     }
 
     /* Alertas Pulsantes no Topo */
     .alert-banner-urgente {
-        background: linear-gradient(90deg, #9F1239 0%, #DC2626 55%, #B91C1C 100%);
+        background: linear-gradient(90deg, #9B061E 0%, #E5092B 55%, #B91C1C 100%);
         color: #FFFFFF;
         padding: 14px 20px;
         border-radius: 14px;
@@ -180,7 +202,7 @@ st.markdown("""
     }
     .alert-banner-desc {
         font-size: 12.5px;
-        color: rgba(255, 255, 255, 0.92);
+        color: rgba(255, 255, 255, 0.94);
         font-weight: 500;
         margin-top: 2px;
     }
@@ -199,14 +221,14 @@ st.markdown("""
         justify-content: space-between;
     }
 
-    /* Abas Metálicas */
+    /* Abas Vibrantes Padrão AD */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
-        background: linear-gradient(180deg, #DDE3EE 0%, #E9EEF6 100%);
+        background: linear-gradient(180deg, #DCE3F0 0%, #E8EEF8 100%);
         padding: 7px;
         border-radius: 14px;
-        border: 1px solid #CBD5E1;
-        box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.07);
+        border: 1px solid #C5D0E3;
+        box-shadow: inset 0 1px 3px rgba(11, 18, 36, 0.08);
         margin-bottom: 18px;
     }
     .stTabs [data-baseweb="tab"] {
@@ -215,24 +237,24 @@ st.markdown("""
         font-family: 'Plus Jakarta Sans', sans-serif;
         font-weight: 700;
         font-size: 13.5px;
-        color: #334155;
+        color: #1E293B;
         background: transparent;
         border: 1px solid transparent;
         transition: all 0.2s ease;
     }
     .stTabs [data-baseweb="tab"]:hover {
-        background: rgba(255, 255, 255, 0.75);
-        color: #4C1D95;
+        background: rgba(255, 255, 255, 0.85);
+        color: #6B11B3;
     }
     .stTabs [aria-selected="true"] {
-        background: linear-gradient(135deg, #4C1D95 0%, #9F1239 100%) !important;
+        background: linear-gradient(135deg, #6B11B3 0%, #D90429 100%) !important;
         color: #FFFFFF !important;
-        box-shadow: 0 4px 14px rgba(91, 33, 182, 0.35), inset 0 1px 0 rgba(255,255,255,0.25) !important;
-        border: 1px solid rgba(255,255,255,0.18) !important;
+        box-shadow: 0 5px 16px rgba(124, 29, 201, 0.36), inset 0 1px 0 rgba(255,255,255,0.28) !important;
+        border: 1px solid rgba(255,255,255,0.20) !important;
     }
     .stTabs [data-baseweb="tab-highlight"] { display: none !important; }
 
-    /* Cartões KPI Interativos (5 cartões: Faturamento, Repasses, Receita AD, Ituran, Renovações) */
+    /* Cartões KPI Interativos Vibrantes */
     .st-key-kpi_btn_faturamento button,
     .st-key-kpi_btn_repasses button,
     .st-key-kpi_btn_repasses_urg button,
@@ -244,9 +266,9 @@ st.markdown("""
         min-height: 128px !important;
         padding: 16px 16px !important;
         border-radius: 16px !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #F1F5FA 65%, #E7ECF5 100%) !important;
-        border: 1px solid #CFD8E6 !important;
-        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), inset 0 1px 0 #FFFFFF !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F4F7FC 65%, #E8EEF8 100%) !important;
+        border: 1px solid #C8D4E6 !important;
+        box-shadow: 0 6px 20px rgba(11, 18, 36, 0.08), inset 0 1px 0 #FFFFFF !important;
         text-align: left !important;
         display: flex !important;
         align-items: flex-start !important;
@@ -254,56 +276,56 @@ st.markdown("""
         transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease !important;
         cursor: pointer !important;
     }
-    .st-key-kpi_btn_faturamento button { border-top: 4px solid #6D28D9 !important; }
-    .st-key-kpi_btn_repasses button    { border-top: 4px solid #D97706 !important; }
-    .st-key-kpi_btn_receita button     { border-top: 4px solid #059669 !important; }
+    .st-key-kpi_btn_faturamento button { border-top: 4px solid #7C1DC9 !important; }
+    .st-key-kpi_btn_repasses button    { border-top: 4px solid #F59E0B !important; }
+    .st-key-kpi_btn_receita button     { border-top: 4px solid #10B981 !important; }
     .st-key-kpi_btn_ituran button      { border-top: 4px solid #0284C7 !important; }
     .st-key-kpi_btn_renovacoes button  { border-top: 4px solid #4F46E5 !important; }
 
     .st-key-kpi_btn_repasses_urg button {
-        background: linear-gradient(145deg, #FFF5F5 0%, #FFE4E6 100%) !important;
-        border: 2px solid #E11D48 !important;
-        border-top: 5px solid #BE123C !important;
+        background: linear-gradient(145deg, #FFF5F6 0%, #FFE0E5 100%) !important;
+        border: 2px solid #E5092B !important;
+        border-top: 5px solid #B90420 !important;
         animation: pulseRedBorder 2.0s infinite !important;
     }
     .st-key-kpi_btn_renovacoes_urg button {
         background: linear-gradient(145deg, #FFFDF5 0%, #FEF3C7 100%) !important;
-        border: 2px solid #D97706 !important;
-        border-top: 5px solid #B45309 !important;
+        border: 2px solid #F59E0B !important;
+        border-top: 5px solid #D97706 !important;
         animation: pulseAmberBorder 2.4s infinite !important;
     }
 
     .st-key-kpi_btn_faturamento button:hover {
         transform: translateY(-4px) scale(1.01) !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 100%) !important;
-        border-color: #7C3AED !important;
-        box-shadow: 0 14px 30px rgba(109, 40, 217, 0.22), 0 0 0 2px rgba(124, 58, 237, 0.16) !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F5ECFF 100%) !important;
+        border-color: #7C1DC9 !important;
+        box-shadow: 0 14px 30px rgba(124, 29, 201, 0.24), 0 0 0 2px rgba(124, 29, 201, 0.16) !important;
     }
     .st-key-kpi_btn_repasses button:hover,
     .st-key-kpi_btn_repasses_urg button:hover {
         transform: translateY(-4px) scale(1.01) !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #FFE4E6 100%) !important;
-        border-color: #E11D48 !important;
-        box-shadow: 0 14px 30px rgba(225, 29, 72, 0.30) !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #FFE0E5 100%) !important;
+        border-color: #E5092B !important;
+        box-shadow: 0 14px 30px rgba(229, 9, 43, 0.30) !important;
     }
     .st-key-kpi_btn_receita button:hover {
         transform: translateY(-4px) scale(1.01) !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #ECFDF5 100%) !important;
         border-color: #10B981 !important;
-        box-shadow: 0 14px 30px rgba(5, 150, 105, 0.22), 0 0 0 2px rgba(16, 185, 129, 0.16) !important;
+        box-shadow: 0 14px 30px rgba(16, 185, 129, 0.24), 0 0 0 2px rgba(16, 185, 129, 0.16) !important;
     }
     .st-key-kpi_btn_ituran button:hover {
         transform: translateY(-4px) scale(1.01) !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #E0F2FE 100%) !important;
         border-color: #0284C7 !important;
-        box-shadow: 0 14px 30px rgba(2, 132, 199, 0.24), 0 0 0 2px rgba(14, 165, 233, 0.18) !important;
+        box-shadow: 0 14px 30px rgba(2, 132, 199, 0.26), 0 0 0 2px rgba(56, 189, 248, 0.22) !important;
     }
     .st-key-kpi_btn_renovacoes button:hover,
     .st-key-kpi_btn_renovacoes_urg button:hover {
         transform: translateY(-4px) scale(1.01) !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #FEF3C7 100%) !important;
-        border-color: #D97706 !important;
-        box-shadow: 0 14px 30px rgba(217, 119, 6, 0.26) !important;
+        border-color: #F59E0B !important;
+        box-shadow: 0 14px 30px rgba(245, 158, 11, 0.26) !important;
     }
 
     .st-key-kpi_btn_faturamento button p,
@@ -324,7 +346,7 @@ st.markdown("""
         line-height: 1.4 !important;
         margin: 0 !important;
     }
-    .st-key-kpi_btn_repasses_urg button p   { color: #9F1239 !important; }
+    .st-key-kpi_btn_repasses_urg button p   { color: #9B061E !important; }
     .st-key-kpi_btn_renovacoes_urg button p { color: #92400E !important; }
 
     .st-key-kpi_btn_faturamento button p strong,
@@ -342,11 +364,11 @@ st.markdown("""
         margin: 8px 0 6px 0 !important;
         line-height: 1.1 !important;
     }
-    .st-key-kpi_btn_faturamento button p strong    { color: #5B21B6 !important; }
-    .st-key-kpi_btn_repasses button p strong       { color: #B45309 !important; }
-    .st-key-kpi_btn_repasses_urg button p strong   { color: #BE123C !important; }
-    .st-key-kpi_btn_receita button p strong        { color: #047857 !important; }
-    .st-key-kpi_btn_ituran button p strong         { color: #0369A1 !important; }
+    .st-key-kpi_btn_faturamento button p strong    { color: #6B11B3 !important; }
+    .st-key-kpi_btn_repasses button p strong       { color: #D97706 !important; }
+    .st-key-kpi_btn_repasses_urg button p strong   { color: #D90429 !important; }
+    .st-key-kpi_btn_receita button p strong        { color: #059669 !important; }
+    .st-key-kpi_btn_ituran button p strong         { color: #0284C7 !important; }
     .st-key-kpi_btn_renovacoes button p strong     { color: #4338CA !important; }
     .st-key-kpi_btn_renovacoes_urg button p strong { color: #B45309 !important; }
 
@@ -363,9 +385,9 @@ st.markdown("""
         font-weight: 700 !important;
         color: #64748B !important;
     }
-    .st-key-kpi_btn_repasses_urg button p em   { color: #BE123C !important; }
+    .st-key-kpi_btn_repasses_urg button p em   { color: #D90429 !important; }
     .st-key-kpi_btn_renovacoes_urg button p em { color: #B45309 !important; }
-    .st-key-kpi_btn_ituran button p em         { color: #0369A1 !important; }
+    .st-key-kpi_btn_ituran button p em         { color: #0284C7 !important; }
 
     /* Cartões Clicáveis de Clientes (Normal e Vermelho Pulsante) */
     [class*="st-key-cli_card_ok_"] button,
@@ -379,10 +401,10 @@ st.markdown("""
         min-height: 70px !important;
         padding: 13px 18px !important;
         border-radius: 13px !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #F5F7FB 100%) !important;
-        border: 1px solid #D5DCE8 !important;
-        border-left: 4px solid #5B21B6 !important;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 #FFFFFF !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F5F8FD 100%) !important;
+        border: 1px solid #D0DAEA !important;
+        border-left: 5px solid #7C1DC9 !important;
+        box-shadow: 0 3px 10px rgba(11, 18, 36, 0.06), inset 0 1px 0 #FFFFFF !important;
         text-align: left !important;
         display: flex !important;
         align-items: center !important;
@@ -392,19 +414,19 @@ st.markdown("""
     }
     [class*="st-key-cli_card_urg_"] button,
     [class*="st-key-fin_card_urg_"] button {
-        background: linear-gradient(135deg, #FFF1F2 0%, #FFE4E6 100%) !important;
-        border: 2px solid #E11D48 !important;
-        border-left: 6px solid #BE123C !important;
+        background: linear-gradient(135deg, #FFF1F3 0%, #FFE0E5 100%) !important;
+        border: 2px solid #E5092B !important;
+        border-left: 6px solid #B90420 !important;
         animation: pulseRedBorder 2.2s infinite !important;
     }
     [class*="st-key-ren_card_"] button {
-        border-left: 5px solid #D97706 !important;
+        border-left: 5px solid #F59E0B !important;
         background: linear-gradient(145deg, #FFFFFF 0%, #FFFBEB 100%) !important;
     }
     .st-key-btn_demo_modal button {
         min-height: 58px !important;
-        border-left: 4px solid #6D28D9 !important;
-        background: linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 60%, #FFF1F2 100%) !important;
+        border-left: 5px solid #7C1DC9 !important;
+        background: linear-gradient(135deg, #FFFFFF 0%, #F5ECFF 58%, #FFF0F3 100%) !important;
     }
 
     [class*="st-key-cli_card_ok_"] button:hover,
@@ -413,16 +435,16 @@ st.markdown("""
     [class*="st-key-ren_card_"] button:hover,
     .st-key-btn_demo_modal button:hover {
         transform: translateY(-3px) scale(1.005) !important;
-        background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 100%) !important;
-        border-color: #7C3AED !important;
-        box-shadow: 0 12px 26px rgba(91, 33, 182, 0.18), 0 0 0 2px rgba(124, 58, 237, 0.14) !important;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F5ECFF 100%) !important;
+        border-color: #7C1DC9 !important;
+        box-shadow: 0 12px 26px rgba(124, 29, 201, 0.20), 0 0 0 2px rgba(124, 29, 201, 0.14) !important;
     }
     [class*="st-key-cli_card_urg_"] button:hover,
     [class*="st-key-fin_card_urg_"] button:hover {
         transform: translateY(-3px) scale(1.006) !important;
-        background: linear-gradient(135deg, #FFE4E6 0%, #FECDD3 100%) !important;
-        border-color: #9F1239 !important;
-        box-shadow: 0 12px 28px rgba(225, 29, 72, 0.32) !important;
+        background: linear-gradient(135deg, #FFE0E5 0%, #FECDD3 100%) !important;
+        border-color: #B90420 !important;
+        box-shadow: 0 12px 28px rgba(229, 9, 43, 0.34) !important;
     }
 
     [class*="st-key-cli_card_"] button p,
@@ -451,29 +473,29 @@ st.markdown("""
         font-family: 'Montserrat', sans-serif !important;
         font-size: 14.5px !important;
         font-weight: 800 !important;
-        color: #1E1B4B !important;
+        color: #131B32 !important;
     }
     [class*="st-key-cli_card_urg_"] button p strong,
-    [class*="st-key-fin_card_urg_"] button p strong { color: #9F1239 !important; }
+    [class*="st-key-fin_card_urg_"] button p strong { color: #9B061E !important; }
 
     [class*="st-key-cli_card_"] button p code,
     [class*="st-key-fin_card_"] button p code,
     [class*="st-key-cart_card_"] button p code,
     [class*="st-key-ren_card_"] button p code {
-        background: #EDE9FE !important;
-        color: #4C1D95 !important;
+        background: #F3E8FF !important;
+        color: #6B11B3 !important;
         padding: 2px 8px !important;
         border-radius: 6px !important;
         font-family: 'Plus Jakarta Sans', sans-serif !important;
         font-size: 11.5px !important;
         font-weight: 800 !important;
-        border: 1px solid #C4B5FD !important;
+        border: 1px solid #C084FC !important;
     }
     [class*="st-key-cli_card_urg_"] button p code,
     [class*="st-key-fin_card_urg_"] button p code {
-        background: #BE123C !important;
+        background: #D90429 !important;
         color: #FFFFFF !important;
-        border-color: #9F1239 !important;
+        border-color: #9B061E !important;
     }
 
     [class*="st-key-cli_card_"] button p em,
@@ -488,70 +510,163 @@ st.markdown("""
     }
     [class*="st-key-cli_card_urg_"] button p em,
     [class*="st-key-fin_card_urg_"] button p em {
-        color: #9F1239 !important;
+        color: #B90420 !important;
         font-weight: 700 !important;
+    }
+
+    /* Mini-Calendário Mensal (Painel Executivo) */
+    .cal-box {
+        background: linear-gradient(145deg, #0D1529 0%, #15213E 100%);
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        border-radius: 14px;
+        padding: 14px 16px;
+        color: #F8FAFC;
+        box-shadow: 0 8px 24px rgba(11, 18, 36, 0.16);
+    }
+    .cal-head-title {
+        font-family: 'Montserrat', sans-serif;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: #FFFFFF;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+        text-align: center;
+    }
+    .cal-dow {
+        font-size: 10px;
+        font-weight: 800;
+        color: #94A3B8;
+        text-transform: uppercase;
+        padding-bottom: 4px;
+    }
+    .cal-day {
+        padding: 6px 2px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.05);
+        color: #CBD5E1;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        position: relative;
+    }
+    .cal-day-empty {
+        background: transparent;
+        border: none;
+    }
+    .cal-day-hoje {
+        box-shadow: inset 0 0 0 2px #38BDF8;
+        color: #FFFFFF;
+    }
+    .cal-day-urg {
+        background: linear-gradient(135deg, #D90429 0%, #FF1E42 100%);
+        color: #FFFFFF;
+        border-color: #FDA4AF;
+        box-shadow: 0 2px 10px rgba(229, 9, 43, 0.45);
+    }
+    .cal-day-pend {
+        background: linear-gradient(135deg, #6B11B3 0%, #9333EA 100%);
+        color: #FFFFFF;
+        border-color: #D8B4FE;
+        box-shadow: 0 2px 10px rgba(124, 29, 201, 0.40);
+    }
+    .cal-day-ok {
+        background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+        color: #FFFFFF;
+        border-color: #6EE7B7;
+    }
+    .cal-badge-cnt {
+        display: block;
+        font-size: 9px;
+        font-weight: 800;
+        opacity: 0.92;
+        margin-top: 1px;
+    }
+    .cal-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 10.5px;
+        color: #CBD5E1;
+        font-weight: 600;
+    }
+    .cal-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 4px;
     }
 
     /* KPIs Estáticos e Elementos Auxiliares */
     .kpi-card {
-        background: linear-gradient(145deg, #FFFFFF 0%, #F1F5FA 65%, #E7ECF5 100%);
-        border: 1px solid #CFD8E6;
+        background: linear-gradient(145deg, #FFFFFF 0%, #F4F7FC 65%, #E8EEF8 100%);
+        border: 1px solid #C8D4E6;
         border-radius: 16px;
         padding: 18px 20px;
-        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), inset 0 1px 0 #FFFFFF;
+        box-shadow: 0 6px 20px rgba(11, 18, 36, 0.08), inset 0 1px 0 #FFFFFF;
     }
-    .kpi-accent-purple  { border-top: 4px solid #6D28D9; }
-    .kpi-accent-amber   { border-top: 4px solid #D97706; }
-    .kpi-accent-crimson { border-top: 4px solid #E11D48; }
-    .kpi-accent-emerald { border-top: 4px solid #059669; }
+    .kpi-accent-purple  { border-top: 4px solid #7C1DC9; }
+    .kpi-accent-amber   { border-top: 4px solid #F59E0B; }
+    .kpi-accent-crimson { border-top: 4px solid #E5092B; }
+    .kpi-accent-emerald { border-top: 4px solid #10B981; }
     .kpi-accent-blue    { border-top: 4px solid #0284C7; }
     .kpi-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #475569; margin-bottom: 6px; }
     .kpi-value { font-family: 'Montserrat', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: #0F172A; line-height: 1.15; }
-    .kpi-value-purple  { color: #5B21B6; }
-    .kpi-value-amber   { color: #B45309; }
-    .kpi-value-crimson { color: #BE123C; }
-    .kpi-value-emerald { color: #047857; }
-    .kpi-value-blue    { color: #0369A1; }
+    .kpi-value-purple  { color: #6B11B3; }
+    .kpi-value-amber   { color: #D97706; }
+    .kpi-value-crimson { color: #D90429; }
+    .kpi-value-emerald { color: #059669; }
+    .kpi-value-blue    { color: #0284C7; }
     .kpi-meta { font-size: 11.5px; font-weight: 500; color: #64748B; margin-top: 5px; }
 
-    .sec-header { display: flex; align-items: center; justify-content: space-between; border-left: 4px solid #6D28D9; padding: 4px 0 4px 14px; margin: 8px 0 14px 0; }
-    .sec-header-crimson { border-left-color: #E11D48; }
-    .sec-header-amber   { border-left-color: #D97706; }
+    .sec-header { display: flex; align-items: center; justify-content: space-between; border-left: 4px solid #7C1DC9; padding: 4px 0 4px 14px; margin: 8px 0 14px 0; }
+    .sec-header-crimson { border-left-color: #E5092B; }
+    .sec-header-amber   { border-left-color: #F59E0B; }
     .sec-header-blue    { border-left-color: #0284C7; }
-    .sec-title { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 800; color: #1E1B4B; letter-spacing: -0.2px; margin: 0; }
+    .sec-title { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 800; color: #131B32; letter-spacing: -0.2px; margin: 0; }
     .sec-sub   { font-size: 12px; color: #64748B; font-weight: 500; margin-top: 2px; }
 
     .pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; display: inline-block; vertical-align: middle; }
-    .pill-parcela { background: #EDE9FE; color: #4C1D95; border: 1px solid #C4B5FD; }
-    .pill-danger  { background: #FFE4E6; color: #9F1239; border: 1px solid #FDA4AF; }
+    .pill-parcela { background: #F3E8FF; color: #6B11B3; border: 1px solid #C084FC; }
+    .pill-danger  { background: #FFE0E5; color: #B90420; border: 1px solid #FDA4AF; }
     .pill-warn    { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
-    .pill-info    { background: #E0F2FE; color: #0369A1; border: 1px solid #7DD3FC; }
+    .pill-info    { background: #E0F2FE; color: #0284C7; border: 1px solid #7DD3FC; }
     .pill-success { background: #DCFCE7; color: #065F46; border: 1px solid #34D399; }
 
     .resumo-executivo {
-        background: linear-gradient(135deg, #1E0B3B 0%, #5B21B6 52%, #BE123C 100%);
+        background: linear-gradient(135deg, #0D1529 0%, #6B11B3 52%, #D90429 100%);
         color: #FFFFFF;
         padding: 22px 24px;
         border-radius: 16px;
-        box-shadow: 0 12px 28px rgba(76, 29, 149, 0.30), inset 0 1px 0 rgba(255,255,255,0.22);
+        box-shadow: 0 12px 28px rgba(107, 17, 179, 0.30), inset 0 1px 0 rgba(255,255,255,0.22);
         border: 1px solid rgba(255,255,255,0.18);
         margin-top: 12px;
     }
     .resumo-ituran {
-        background: linear-gradient(135deg, #0C2D48 0%, #0369A1 55%, #1E1B4B 100%);
+        background: linear-gradient(135deg, #0B1224 0%, #0284C7 55%, #1E1B4B 100%);
         color: #FFFFFF;
         padding: 22px 24px;
         border-radius: 16px;
-        box-shadow: 0 12px 28px rgba(3, 105, 161, 0.30), inset 0 1px 0 rgba(255,255,255,0.22);
-        border: 1px solid rgba(255,255,255,0.18);
+        box-shadow: 0 12px 28px rgba(2, 132, 199, 0.30), inset 0 1px 0 rgba(255,255,255,0.22);
+        border: 1px solid rgba(56, 189, 248, 0.30);
         margin-top: 12px;
     }
-    .resumo-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; color: rgba(255,255,255,0.78); }
+    .resumo-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; color: rgba(255,255,255,0.80); }
     .resumo-total  { font-family: 'Montserrat', sans-serif; font-size: 30px; font-weight: 800; margin: 6px 0 12px 0; letter-spacing: -0.5px; }
-    .resumo-grid   { background: rgba(15, 23, 42, 0.28); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); font-size: 12.5px; line-height: 1.75; }
+    .resumo-grid   { background: rgba(11, 18, 36, 0.34); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16); font-size: 12.5px; line-height: 1.75; }
 
     .strip-acumulado {
-        background: linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%);
+        background: linear-gradient(90deg, #F8FAFC 0%, #EEF2F9 100%);
         border: 1px solid #CBD5E1;
         border-radius: 10px;
         padding: 12px 16px;
@@ -567,55 +682,55 @@ st.markdown("""
     .strip-item-val   { font-family: 'Montserrat', sans-serif; font-size: 14px; font-weight: 800; color: #0F172A; }
 
     .cpf-multi-bar {
-        background: linear-gradient(90deg, #F5F3FF 0%, #EEF2FF 100%);
-        border: 1px solid #C4B5FD;
-        border-left: 4px solid #6D28D9;
+        background: linear-gradient(90deg, #F5ECFF 0%, #EEF2FF 100%);
+        border: 1px solid #C084FC;
+        border-left: 4px solid #7C1DC9;
         border-radius: 10px;
         padding: 10px 14px;
         margin-bottom: 12px;
         font-size: 12.5px;
         font-weight: 700;
-        color: #4C1D95;
+        color: #581C87;
     }
 
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-        border: 1px solid #D5DCE8 !important;
+        background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 100%);
+        border: 1px solid #D0DAEA !important;
         border-radius: 16px !important;
-        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+        box-shadow: 0 4px 16px rgba(11, 18, 36, 0.06);
         padding: 6px 8px;
     }
     .stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #5B21B6 0%, #BE123C 100%) !important;
+        background: linear-gradient(135deg, #6B11B3 0%, #E5092B 100%) !important;
         color: #FFFFFF !important;
-        border: 1px solid rgba(255,255,255,0.20) !important;
+        border: 1px solid rgba(255,255,255,0.22) !important;
         border-radius: 10px !important;
         font-family: 'Plus Jakarta Sans', sans-serif !important;
         font-weight: 700 !important;
-        box-shadow: 0 4px 14px rgba(159, 18, 57, 0.28) !important;
+        box-shadow: 0 4px 14px rgba(229, 9, 43, 0.30) !important;
         transition: all 0.2s ease !important;
     }
     .stButton > button[kind="primary"]:hover { filter: brightness(1.08); transform: translateY(-1px); }
     .stButton > button[kind="secondary"] {
-        background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%) !important;
-        color: #1E293B !important;
-        border: 1px solid #CBD5E1 !important;
+        background: linear-gradient(180deg, #FFFFFF 0%, #EFF4FB 100%) !important;
+        color: #131B32 !important;
+        border: 1px solid #C5D0E3 !important;
         border-radius: 10px !important;
         font-weight: 700 !important;
         transition: all 0.2s ease !important;
     }
-    .stButton > button[kind="secondary"]:hover { border-color: #7C3AED !important; color: #5B21B6 !important; }
+    .stButton > button[kind="secondary"]:hover { border-color: #7C1DC9 !important; color: #6B11B3 !important; }
     .stTextInput input, .stNumberInput input, .stDateInput input, [data-baseweb="select"] > div {
         border-radius: 9px !important;
-        border-color: #CBD5E1 !important;
+        border-color: #C5D0E3 !important;
         background-color: #FFFFFF !important;
         font-weight: 500 !important;
     }
     .empty-state {
-        background: linear-gradient(145deg, #F8FAFC 0%, #EEF2F7 100%);
+        background: linear-gradient(145deg, #F8FAFC 0%, #EDF2FA 100%);
         border: 1px dashed #CBD5E1;
         border-radius: 12px;
-        padding: 28px 20px;
+        padding: 26px 20px;
         text-align: center;
         color: #64748B;
         font-size: 13.5px;
@@ -623,16 +738,53 @@ st.markdown("""
     }
     .ad-footer {
         margin-top: 24px;
-        padding-top: 12px;
+        padding-top: 14px;
         border-top: 1px solid #CBD5E1;
         display: flex;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
         font-size: 12px;
         font-weight: 600;
-        color: #64748B;
+        color: #475569;
     }
 </style>
 """, unsafe_allow_html=True)
+
+# ==============================================================================
+# LOGO OFICIAL AD RASTREAMENTO (AUTO-IMAGEM OU VETOR METÁLICO 3D FIEL)
+# ==============================================================================
+def gerar_logo_ad_html() -> str:
+    for nome_arq in ["logo_ad.png", "logo_ad.jpg", "logo_ad.jpeg", "assets/logo_ad.png"]:
+        if os.path.exists(nome_arq):
+            with open(nome_arq, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+            mime = "image/png" if nome_arq.endswith(".png") else "image/jpeg"
+            return f'<img src="data:{mime};base64,{b64}" style="height:56px; width:auto; border-radius:8px; display:block;" />'
+
+    # Monograma vetorial metálico fiel ao logo AD (A roxo metálico conectado ao D vermelho vibrante)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 185 110" width="96" height="56" style="display:block;">'
+        '<defs>'
+        '<linearGradient id="gradA" x1="0%" y1="0%" x2="100%" y2="100%">'
+        '<stop offset="0%" stop-color="#A855F7"/><stop offset="45%" stop-color="#6B11B3"/><stop offset="100%" stop-color="#3B0764"/>'
+        '</linearGradient>'
+        '<linearGradient id="gradD" x1="0%" y1="0%" x2="100%" y2="100%">'
+        '<stop offset="0%" stop-color="#FF3B5C"/><stop offset="45%" stop-color="#E5092B"/><stop offset="100%" stop-color="#7F0519"/>'
+        '</linearGradient>'
+        '<linearGradient id="chromeEdge" x1="0%" y1="0%" x2="0%" y2="100%">'
+        '<stop offset="0%" stop-color="#F8FAFC"/><stop offset="50%" stop-color="#94A3B8"/><stop offset="100%" stop-color="#CBD5E1"/>'
+        '</linearGradient>'
+        '<linearGradient id="glossTop" x1="0%" y1="0%" x2="0%" y2="100%">'
+        '<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>'
+        '</linearGradient>'
+        '</defs>'
+        '<path d="M 10,98 L 46,12 L 70,12 L 96,76 L 122,76 C 145,76 156,64 156,48 C 156,31 143,23 122,23 L 92,23 L 99,70 L 82,70 L 72,12 L 126,12 C 160,12 178,28 178,52 C 178,80 156,98 122,98 L 78,98 L 70,74 L 38,74 L 29,98 Z M 45,56 L 63,56 L 56,33 Z" fill="url(#gradA)" stroke="url(#chromeEdge)" stroke-width="3.2" stroke-linejoin="round"/>'
+        '<path d="M 76,12 L 126,12 C 160,12 178,28 178,52 C 178,80 156,98 122,98 L 86,98 L 86,78 L 121,78 C 144,78 156,66 156,50 C 156,33 143,25 121,25 L 95,25 L 103,69 L 85,69 Z" fill="url(#gradD)" stroke="url(#chromeEdge)" stroke-width="3.2" stroke-linejoin="round"/>'
+        '<path d="M 48,15 L 68,15 L 82,50 L 32,50 Z" fill="url(#glossTop)"/>'
+        '<path d="M 80,15 L 126,15 C 154,15 170,26 173,44 L 154,44 C 150,31 139,24 121,24 L 93,24 L 97,44 L 83,44 Z" fill="url(#glossTop)"/>'
+        '</svg>'
+    )
 
 # ==============================================================================
 # CONEXÃO SUPABASE
@@ -647,6 +799,12 @@ supabase = init_supabase()
 # ARITMÉTICA FINANCEIRA EXATA EM CENTAVOS (DECIMAL — ZERO ERRO DE 1 CENTAVO)
 # ==============================================================================
 CENT = Decimal("0.01")
+
+MESES_PT = {
+    1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
+    5: "Maio", 6: "Junho", 7: "Julho", 8: "Agosto",
+    9: "Setembro", 10: "Outubro", 11: "Novembro", 12: "Dezembro"
+}
 
 def to_dec(valor) -> Decimal:
     if valor is None or valor == "":
@@ -708,6 +866,70 @@ def add_months(origem: date, meses: int, dia_fixo: int = None) -> date:
     dia = min(dia_fixo or origem.day, ultimo_dia)
     return date(ano, mes, dia)
 
+def deslocar_mes_ano(mes: int, ano: int, delta: int) -> tuple:
+    total = (ano * 12 + (mes - 1)) + delta
+    return (total % 12) + 1, total // 12
+
+def gerar_mini_calendario_html(ano: int, mes: int, df_mes_cal: pd.DataFrame) -> str:
+    """Gera grade visual de calendário do mês (Dom..Sáb) com marcações por status de vencimento."""
+    mapa_dias = {}
+    if not df_mes_cal.empty:
+        for _, r in df_mes_cal.iterrows():
+            dt = parse_date_safe(r["data_vencimento"])
+            if dt.year != ano or dt.month != mes:
+                continue
+            d = dt.day
+            if d not in mapa_dias:
+                mapa_dias[d] = {"qtd": 0, "abertas": 0, "urg": False, "total": Decimal("0.00")}
+            mapa_dias[d]["qtd"] += 1
+            mapa_dias[d]["total"] += to_dec(r["valor_total_cliente"])
+            quitado = bool(r["cliente_pagou"] and r["repasse_seguradora_pago"])
+            if not quitado:
+                mapa_dias[d]["abertas"] += 1
+                if (dt - hoje).days <= 2:
+                    mapa_dias[d]["urg"] = True
+
+    cal = calendar.Calendar(firstweekday=6)
+    semanas = cal.monthdayscalendar(ano, mes)
+
+    celulas = [
+        '<div class="cal-dow">Dom</div><div class="cal-dow">Seg</div><div class="cal-dow">Ter</div>'
+        '<div class="cal-dow">Qua</div><div class="cal-dow">Qui</div><div class="cal-dow">Sex</div><div class="cal-dow">Sáb</div>'
+    ]
+    for sem in semanas:
+        for dia in sem:
+            if dia == 0:
+                celulas.append('<div class="cal-day cal-day-empty"></div>')
+                continue
+            cls = ["cal-day"]
+            if ano == hoje.year and mes == hoje.month and dia == hoje.day:
+                cls.append("cal-day-hoje")
+            info = mapa_dias.get(dia)
+            badge = ""
+            tip = f"{dia:02d}/{mes:02d}/{ano}"
+            if info:
+                if info["urg"]:
+                    cls.append("cal-day-urg")
+                elif info["abertas"] > 0:
+                    cls.append("cal-day-pend")
+                else:
+                    cls.append("cal-day-ok")
+                badge = f'<span class="cal-badge-cnt">{info["qtd"]}x</span>'
+                tip = f"{dia:02d}/{mes:02d}/{ano}: {info['qtd']} boleto(s) • Total {brl(info['total'])}"
+            celulas.append(f'<div class="{" ".join(cls)}" title="{tip}">{dia}{badge}</div>')
+
+    return (
+        f'<div class="cal-box">'
+        f'<div class="cal-head-title"><span>Calendário • {MESES_PT[mes]} / {ano}</span><span style="color:#38BDF8; font-size:11px;">Boletos AD</span></div>'
+        f'<div class="cal-grid">{"".join(celulas)}</div>'
+        f'<div class="cal-legend">'
+        f'<span><span class="cal-dot" style="background:#E5092B;"></span>Urgente/Vencido</span>'
+        f'<span><span class="cal-dot" style="background:#7C1DC9;"></span>A Vencer</span>'
+        f'<span><span class="cal-dot" style="background:#10B981;"></span>Quitado</span>'
+        f'<span><span class="cal-dot" style="background:#38BDF8;"></span>Hoje</span>'
+        f'</div></div>'
+    )
+
 def limpar_cpf(cpf: str) -> str:
     return re.sub(r"\D", "", str(cpf or ""))
 
@@ -715,14 +937,11 @@ def eh_ituran(seguradora: str) -> bool:
     return "ITURAN" in str(seguradora or "").upper()
 
 def parse_cobertura_franquia(ap_row) -> tuple:
-    """Separa Cobertura e Franquia (compatível com banco atual sem exigir alteração de coluna SQL)."""
     cob_raw = str(ap_row.get("cobertura_tipo") or "").strip()
     franq_col = str(ap_row.get("franquia") or "").strip() if "franquia" in ap_row else ""
     if "| Franquia:" in cob_raw:
         partes = cob_raw.split("| Franquia:", 1)
-        cob_limpa = partes[0].strip()
-        franq_str = partes[1].strip() or "N/A"
-        return cob_limpa, franq_str
+        return partes[0].strip(), (partes[1].strip() or "N/A")
     return cob_raw, (franq_col if franq_col else "N/A")
 
 def pack_cobertura_franquia(cobertura: str, franquia_str: str) -> str:
@@ -746,7 +965,7 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
     if not cod_fmt:
         return resultado
 
-    headers = {"User-Agent": "AD-Gestao-Seguros/5.0"}
+    headers = {"User-Agent": "AD-Gestao-Seguros/5.1"}
     if cod_fmt.startswith("8"):
         tipos = ["motorcycles", "cars", "trucks"]
     elif cod_fmt.startswith("5"):
@@ -756,10 +975,7 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
 
     for tipo in tipos:
         try:
-            r = requests.get(
-                f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years",
-                headers=headers, timeout=8
-            )
+            r = requests.get(f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years", headers=headers, timeout=8)
             if r.status_code == 200:
                 anos = r.json()
                 if isinstance(anos, list) and anos:
@@ -773,10 +989,7 @@ def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
                         nao_zero = [a for a in anos if not str(a.get("code", "")).startswith("32000")]
                         alvo = (nao_zero[0] if nao_zero else anos[0])["code"]
 
-                    r2 = requests.get(
-                        f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years/{alvo}",
-                        headers=headers, timeout=8
-                    )
+                    r2 = requests.get(f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years/{alvo}", headers=headers, timeout=8)
                     if r2.status_code == 200:
                         info = r2.json()
                         val = parse_brl_float(info.get("price", ""))
@@ -897,7 +1110,6 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     elif "ROUBO" in texto.upper():
         dados["cobertura_tipo"] = "Exclusiva Roubo/Furto"
 
-    # Detecção automática de Franquia (se valor > 0, marca como existente; senão N/A)
     m_franq = re.search(r"Franquia(?:\s+Casco|\s+Obrigat[óo]ria|\s+Reduzida|\s+Normal)?\s*[:\-]?\s*R\$\s*([\d.,]+)", texto, re.I)
     if m_franq:
         v_fr = parse_brl_float(m_franq.group(1))
@@ -917,32 +1129,18 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     qtd_doc = int(m_qtd_doc.group(1)) if m_qtd_doc else 0
 
     texto_norm = re.sub(r"[ \t]+", " ", texto)
-    padrao_a = re.findall(
-        r"(\d{1,2})\s*[aª°º]?\s*parcela\s*:?\s*R\$\s*([\d.,]+)[\s|\-–—]*(\d{2}/\d{2}/\d{4})",
-        texto_norm, re.I | re.S
-    )
-    padrao_b = re.findall(
-        r"(\d{1,2})\s*[aª°º]?\s*parcela\s*:?\s*(\d{2}/\d{2}/\d{4})[\s|\-–—]*R\$\s*([\d.,]+)",
-        texto_norm, re.I | re.S
-    )
+    padrao_a = re.findall(r"(\d{1,2})\s*[aª°º]?\s*parcela\s*:?\s*R\$\s*([\d.,]+)[\s|\-–—]*(\d{2}/\d{2}/\d{4})", texto_norm, re.I | re.S)
+    padrao_b = re.findall(r"(\d{1,2})\s*[aª°º]?\s*parcela\s*:?\s*(\d{2}/\d{2}/\d{4})[\s|\-–—]*R\$\s*([\d.,]+)", texto_norm, re.I | re.S)
 
     mapa_p = {}
     for n, v, d in padrao_a:
         num = int(n)
         if 1 <= num <= 36 and num not in mapa_p:
-            mapa_p[num] = {
-                "numero": num,
-                "valor": parse_brl_float(v),
-                "vencimento": datetime.strptime(d, "%d/%m/%Y").date().isoformat()
-            }
+            mapa_p[num] = {"numero": num, "valor": parse_brl_float(v), "vencimento": datetime.strptime(d, "%d/%m/%Y").date().isoformat()}
     for n, d, v in padrao_b:
         num = int(n)
         if 1 <= num <= 36 and num not in mapa_p:
-            mapa_p[num] = {
-                "numero": num,
-                "valor": parse_brl_float(v),
-                "vencimento": datetime.strptime(d, "%d/%m/%Y").date().isoformat()
-            }
+            mapa_p[num] = {"numero": num, "valor": parse_brl_float(v), "vencimento": datetime.strptime(d, "%d/%m/%Y").date().isoformat()}
 
     if mapa_p:
         total_esperado = max(qtd_doc, max(mapa_p.keys()), len(mapa_p))
@@ -954,18 +1152,13 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
         dia_base = dt_ref.day
         dt_p1 = add_months(dt_ref, -(menor_n - 1), dia_base)
 
-        faltantes = []
-        lista_completa = []
+        faltantes, lista_completa = [], []
         for num in range(1, total_esperado + 1):
             if num in mapa_p:
                 lista_completa.append(mapa_p[num])
             else:
                 dt_calc = add_months(dt_p1, num - 1, dia_base)
-                lista_completa.append({
-                    "numero": num,
-                    "valor": val_comum,
-                    "vencimento": dt_calc.isoformat()
-                })
+                lista_completa.append({"numero": num, "valor": val_comum, "vencimento": dt_calc.isoformat()})
                 faltantes.append(f"{num}ª ({dt_calc.strftime('%d/%m/%Y')})")
 
         if len(faltantes) == 1 and dados["premio_total"] > 0:
@@ -991,21 +1184,10 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
     return dados
 
 def gerar_cronograma_parcelas(
-    vigencia_inicio: date,
-    qtd_parcelas: int,
-    dia_vencimento: int,
-    valor_seguro: float,
-    tipo_cobranca: str,
-    valor_informado: float,
-    parcelas_extraidas: list = None,
-    parcelas_pagas_manual: int = 0
+    vigencia_inicio: date, qtd_parcelas: int, dia_vencimento: int,
+    valor_seguro: float, tipo_cobranca: str, valor_informado: float,
+    parcelas_extraidas: list = None, parcelas_pagas_manual: int = 0
 ) -> list:
-    """
-    Regras por tipo_cobranca (aritmética exata Decimal):
-    - 'rastreador_total_boleto': boleto vem para a AD; total = valor_informado; rastreador = total - seguro.
-    - 'rastreador_fixo': boleto vem para a AD; rastreador = valor_informado; total = seguro + rastreador.
-    - 'so_seguro_controle': cliente paga direto à seguradora (controle interno, sem rastreador e sem caixa AD).
-    """
     cronograma = []
     usar_pdf = bool(parcelas_extraidas) and len(parcelas_extraidas) == int(qtd_parcelas)
 
@@ -1035,16 +1217,11 @@ def gerar_cronograma_parcelas(
 
         ja_paga = (i < int(parcelas_pagas_manual))
         cronograma.append({
-            "numero_parcela": num_p,
-            "total_parcelas": int(qtd_parcelas),
-            "data_vencimento": venc_str,
-            "valor_seguro_real": float(v_seg),
-            "valor_rastreador": float(v_rastr),
-            "valor_total_cliente": float(v_tot),
-            "cliente_pagou": ja_paga,
-            "data_pagamento_cliente": venc_str if ja_paga else None,
-            "repasse_seguradora_pago": ja_paga,
-            "data_repasse_seguradora": venc_str if ja_paga else None,
+            "numero_parcela": num_p, "total_parcelas": int(qtd_parcelas),
+            "data_vencimento": venc_str, "valor_seguro_real": float(v_seg),
+            "valor_rastreador": float(v_rastr), "valor_total_cliente": float(v_tot),
+            "cliente_pagou": ja_paga, "data_pagamento_cliente": venc_str if ja_paga else None,
+            "repasse_seguradora_pago": ja_paga, "data_repasse_seguradora": venc_str if ja_paga else None,
         })
     return cronograma
 
@@ -1120,10 +1297,6 @@ def limpar_cache():
 df_apolices, df_parcelas = carregar_dados()
 hoje = date.today()
 
-# Separação clara:
-# 1) Boleto gerido pela AD (com rastreador e não-Ituran) -> entra em Faturamento, Repasses AD e Alertas Pulsantes
-# 2) Ituran Brasil -> entra no quadro exclusivo de Comissão Ituran
-# 3) Somente Seguro (sem rastreador e não-Ituran) -> controle interno (sem caixa AD / sem alertas de repasse)
 ids_boleto_ad = set()
 df_ituran = pd.DataFrame()
 if not df_apolices.empty:
@@ -1403,7 +1576,7 @@ def modal_ituran_comissoes():
         with c_b:
             st.markdown(
                 f"Seguro: **{brl(val_seg)}** • Comissão: **{pct_c:.2f}%**<br>"
-                f"Valor a Receber: <b style='color:#0369A1;'>{brl(val_com)}</b> &nbsp;{pill_st}",
+                f"Valor a Receber: <b style='color:#0284C7;'>{brl(val_com)}</b> &nbsp;{pill_st}",
                 unsafe_allow_html=True
             )
         with c_c:
@@ -1433,7 +1606,7 @@ def modal_ituran_comissoes():
                 nova_pct = st.number_input("Comissão (%)", min_value=0.0, max_value=100.0, value=pct_c, step=0.5, format="%.2f", key=f"it_ed_pct_{row['id']}")
             with e3:
                 novo_v_com = mult_pct_brl(novo_v_seg, nova_pct)
-                st.markdown(f"<div style='padding-top:26px; font-weight:800; color:#0369A1;'>Novo a receber: {brl(novo_v_com)}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div style='padding-top:26px; font-weight:800; color:#0284C7;'>Novo a receber: {brl(novo_v_com)}</div>", unsafe_allow_html=True)
             if st.button("Salvar Ajuste Ituran", key=f"it_save_ed_{row['id']}", use_container_width=True):
                 supabase.table("seguros_apolices").update({
                     "premio_total": float(to_dec(novo_v_seg)),
@@ -1666,7 +1839,6 @@ def modal_cliente_completo(ap_id):
     </div>
     """, unsafe_allow_html=True)
 
-    # ---- VISUALIZAÇÃO ESPECÍFICA ITURAN (COMISSÃO) ----
     if is_it:
         val_seg_it = float(to_dec(ap_sel.get("premio_total")))
         pct_com_it = float(to_dec(ap_sel.get("comissao_pct")))
@@ -1675,11 +1847,11 @@ def modal_cliente_completo(ap_id):
 
         st.markdown(f"""
         <div class="strip-acumulado">
-            <div><div class="strip-item-label">Valor Total do Seguro</div><div class="strip-item-val" style="color:#4C1D95;">{brl(val_seg_it)}</div></div>
+            <div><div class="strip-item-label">Valor Total do Seguro</div><div class="strip-item-val" style="color:#6B11B3;">{brl(val_seg_it)}</div></div>
             <div><div class="strip-item-label">Veículo / Placa</div><div class="strip-item-val">{ap_sel['veiculo_placa']}</div></div>
             <div><div class="strip-item-label">Porcentagem Comissão</div><div class="strip-item-val">{pct_com_it:.2f}%</div></div>
-            <div><div class="strip-item-label">Valor a Receber (AD)</div><div class="strip-item-val" style="color:#0369A1;">{brl(val_com_it)}</div></div>
-            <div><div class="strip-item-label">Status Comissão</div><div class="strip-item-val" style="color:{'#047857' if rec_it else '#B45309'};">{'Recebida' if rec_it else 'A Receber'}</div></div>
+            <div><div class="strip-item-label">Valor a Receber (AD)</div><div class="strip-item-val" style="color:#0284C7;">{brl(val_com_it)}</div></div>
+            <div><div class="strip-item-label">Status Comissão</div><div class="strip-item-val" style="color:{'#059669' if rec_it else '#D97706'};">{'Recebida' if rec_it else 'A Receber'}</div></div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -1755,21 +1927,20 @@ def modal_cliente_completo(ap_id):
                     st.rerun()
         return
 
-    # ---- VISUALIZAÇÃO SUHAI / OUTRAS SEGURADORAS (BOLETO AD OU SOMENTE SEGURO) ----
     if e_boleto_ad:
         st.markdown(f"""
         <div class="strip-acumulado">
             <div><div class="strip-item-label">Em Andamento</div><div class="strip-item-val">{res_ficha['qtd_pagas']:02d}/{res_ficha['tot_parc']:02d} pagas</div></div>
-            <div><div class="strip-item-label">Já Recebido Cliente</div><div class="strip-item-val" style="color:#4C1D95;">{brl(res_ficha['recebido_cliente'])}</div></div>
+            <div><div class="strip-item-label">Já Recebido Cliente</div><div class="strip-item-val" style="color:#6B11B3;">{brl(res_ficha['recebido_cliente'])}</div></div>
             <div><div class="strip-item-label">Repassado Seguradora</div><div class="strip-item-val">{brl(res_ficha['repassado_seg'])}</div></div>
-            <div><div class="strip-item-label">Receita AD (Rastreador)</div><div class="strip-item-val" style="color:#047857;">{brl(res_ficha['rastreador_recebido'])}</div></div>
-            <div><div class="strip-item-label">Saldo Restante</div><div class="strip-item-val" style="color:#B45309;">{brl(res_ficha['falta_receber'])}</div></div>
+            <div><div class="strip-item-label">Receita AD (Rastreador)</div><div class="strip-item-val" style="color:#059669;">{brl(res_ficha['rastreador_recebido'])}</div></div>
+            <div><div class="strip-item-label">Saldo Restante</div><div class="strip-item-val" style="color:#D97706;">{brl(res_ficha['falta_receber'])}</div></div>
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown(f"""
         <div class="strip-acumulado">
-            <div><div class="strip-item-label">Modalidade</div><div class="strip-item-val" style="color:#065F46;">Somente Seguro (Controle Interno)</div></div>
+            <div><div class="strip-item-label">Modalidade</div><div class="strip-item-val" style="color:#059669;">Somente Seguro (Controle Interno)</div></div>
             <div><div class="strip-item-label">Pagamento</div><div class="strip-item-val">Direto para {ap_sel['seguradora']}</div></div>
             <div><div class="strip-item-label">Parcelas Registradas</div><div class="strip-item-val">{res_ficha['tot_parc']:02d}x de {brl(ap_sel['valor_seguro_mensal'])}</div></div>
             <div><div class="strip-item-label">Franquia</div><div class="strip-item-val">{franq_str}</div></div>
@@ -1802,7 +1973,7 @@ def modal_cliente_completo(ap_id):
                     with c1:
                         st.markdown(f"<span class='pill {pill_cls}'>Parc. {int(p['numero_parcela']):02d}/{int(p['total_parcelas']):02d}</span>", unsafe_allow_html=True)
                     with c2:
-                        cor_dt = "#BE123C" if urg else "#0F172A"
+                        cor_dt = "#D90429" if urg else "#0F172A"
                         st.markdown(f"<span style='color:{cor_dt}; font-weight:800;'>{dt_p.strftime('%d/%m/%Y')}</span><br><small style='color:{cor_dt};'>{st_lbl}</small>", unsafe_allow_html=True)
                     with c3:
                         if e_boleto_ad:
@@ -2112,20 +2283,24 @@ def modal_cliente_completo(ap_id):
                     st.rerun()
 
 # ==============================================================================
-# CABEÇALHO CORPORATIVO & BANNER VERMELHO PULSANTE DE VENCIMENTOS
+# CABEÇALHO CORPORATIVO OFICIAL AD RASTREAMENTO & BANNER DE ALERTAS
 # ==============================================================================
+logo_ad_svg = gerar_logo_ad_html()
+
 st.markdown(f"""
 <div class="ad-header">
     <div class="ad-logo-box">
-        <div class="ad-badge-logo"><span class="letter-a">A</span><span class="letter-d">D</span></div>
+        <div class="ad-logo-wrap">{logo_ad_svg}</div>
         <div>
-            <div class="ad-brand-title">AD Rastreamento Veicular</div>
+            <div class="ad-brand-title">AD RASTREAMENTO VEICULAR</div>
             <div class="ad-brand-sub">Gestão de Seguros • O caminho é seu, a responsabilidade é nossa</div>
+            <div class="ad-brand-glow-line"></div>
         </div>
     </div>
     <div class="ad-header-pills">
-        <div class="hdr-pill">AD Rastreamento • Controle Interno</div>
-        <div class="hdr-pill hdr-pill-green"><span class="dot-online"></span>Conectado ao Supabase</div>
+        <div class="hdr-pill">@ad.rastreamentos • (84) 99930-5771</div>
+        <div class="hdr-pill">0800 150 0209</div>
+        <div class="hdr-pill hdr-pill-green"><span class="dot-online"></span>Supabase Online</div>
         <div class="hdr-pill">{hoje.strftime('%d/%m/%Y')}</div>
     </div>
 </div>
@@ -2176,7 +2351,7 @@ tab_painel, tab_cadastro, tab_mensal, tab_renovacoes, tab_carteira, tab_backup =
 ])
 
 # ==============================================================================
-# ABA 1: PAINEL EXECUTIVO (5 CARTÕES + AGENDA SOMENTE DO MÊS ATUAL)
+# ABA 1: PAINEL EXECUTIVO (5 CARTÕES + GRÁFICOS VIBRANTES + CALENDÁRIO NAVEGÁVEL)
 # ==============================================================================
 with tab_painel:
     mes_atual = hoje.month
@@ -2268,7 +2443,7 @@ with tab_painel:
                         name="Repasse Seguradoras",
                         x=resumo_m["MesRef"],
                         y=resumo_m["valor_seguro_real"],
-                        marker=dict(color="#3B1D5E", line=dict(color="#240B47", width=1)),
+                        marker=dict(color="#6B11B3", line=dict(color="#4B0A7A", width=1.2)),
                         text=[brl(v) for v in resumo_m["valor_seguro_real"]],
                         textposition="outside"
                     ),
@@ -2276,7 +2451,7 @@ with tab_painel:
                         name="Receita Própria AD",
                         x=resumo_m["MesRef"],
                         y=resumo_m["valor_rastreador"],
-                        marker=dict(color="#BE123C", line=dict(color="#881337", width=1)),
+                        marker=dict(color="#E5092B", line=dict(color="#9B061E", width=1.2)),
                         text=[brl(v) for v in resumo_m["valor_rastreador"]],
                         textposition="outside"
                     )
@@ -2287,7 +2462,7 @@ with tab_painel:
                     margin=dict(l=12, r=12, t=30, b=16),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
-                    font=dict(family="Plus Jakarta Sans", size=12, color="#334155"),
+                    font=dict(family="Plus Jakarta Sans", size=12, color="#1E293B"),
                     yaxis=dict(gridcolor="#E2E8F0", zeroline=False),
                     xaxis=dict(showgrid=False),
                     legend=dict(orientation="h", y=1.14, x=0)
@@ -2322,7 +2497,7 @@ with tab_painel:
                     volume_liquido=("volume_seguro", soma_serie_brl)
                 ).sort_values("volume_liquido", ascending=False)
 
-                paleta_vendas = ["#6B1D5C", "#0369A1", "#9F1239", "#3B0F70", "#BE123C", "#4C1D95"]
+                paleta_vendas = ["#7C1DC9", "#E5092B", "#0284C7", "#4B0A7A", "#B90420", "#4F46E5"]
                 cores_bar = [paleta_vendas[i % len(paleta_vendas)] for i in range(len(resumo_vendas))]
                 rotulos_bar = [
                     f"{brl(row['volume_liquido'])} ({int(row['qtd_vendas'])})"
@@ -2334,7 +2509,7 @@ with tab_painel:
                         name="Vendas por Seguradora",
                         x=resumo_vendas["seguradora"],
                         y=resumo_vendas["volume_liquido"],
-                        marker=dict(color=cores_bar, line=dict(color="#240B47", width=1)),
+                        marker=dict(color=cores_bar, line=dict(color="#131B32", width=1)),
                         text=rotulos_bar,
                         textposition="outside",
                         width=0.48
@@ -2345,7 +2520,7 @@ with tab_painel:
                     margin=dict(l=12, r=12, t=30, b=16),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
-                    font=dict(family="Plus Jakarta Sans", size=12, color="#334155"),
+                    font=dict(family="Plus Jakarta Sans", size=12, color="#1E293B"),
                     yaxis=dict(gridcolor="#E2E8F0", zeroline=False),
                     xaxis=dict(showgrid=False),
                     showlegend=False
@@ -2356,70 +2531,184 @@ with tab_painel:
 
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
+    # ==========================================================================
+    # AGENDA INTERATIVA COM CALENDÁRIO VISUAL E SETAS MÊS A MÊS
+    # ==========================================================================
+    if "agenda_mes" not in st.session_state:
+        st.session_state["agenda_mes"] = hoje.month
+    if "agenda_ano" not in st.session_state:
+        st.session_state["agenda_ano"] = hoje.year
+
+    def _cb_mes_anterior():
+        nm, na = deslocar_mes_ano(int(st.session_state["agenda_mes"]), int(st.session_state["agenda_ano"]), -1)
+        st.session_state["agenda_mes"] = nm
+        st.session_state["agenda_ano"] = na
+
+    def _cb_proximo_mes():
+        nm, na = deslocar_mes_ano(int(st.session_state["agenda_mes"]), int(st.session_state["agenda_ano"]), 1)
+        st.session_state["agenda_mes"] = nm
+        st.session_state["agenda_ano"] = na
+
+    def _cb_mes_hoje():
+        st.session_state["agenda_mes"] = hoje.month
+        st.session_state["agenda_ano"] = hoje.year
+
+    anos_base_ag = set(range(hoje.year - 2, hoje.year + 4))
+    if not df_parcelas_ad.empty:
+        anos_base_ag.update(df_parcelas_ad["dt_venc"].dt.year.tolist())
+    anos_base_ag.add(int(st.session_state["agenda_ano"]))
+    anos_agenda_lista = sorted(list(anos_base_ag))
+
     with st.container(border=True):
-        hd_esq, hd_dir = st.columns([3.0, 1.5])
-        with hd_esq:
+        mes_ag = int(st.session_state["agenda_mes"])
+        ano_ag = int(st.session_state["agenda_ano"])
+        eh_mes_corrente = (mes_ag == hoje.month and ano_ag == hoje.year)
+
+        st.markdown(f"""
+        <div class="sec-header">
+            <div>
+                <div class="sec-title">Agenda & Calendário de Vencimentos — {MESES_PT[mes_ag]} / {ano_ag}</div>
+                <div class="sec-sub">Inicia no mês atual, mas você pode avançar ou voltar quantos meses quiser com as setas ou pelo calendário</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # Barra de Navegação Mês a Mês + Filtros
+        nv1, nv2, nv3, nv4, nv5, nv6, nv7 = st.columns([0.95, 1.35, 0.90, 0.95, 0.95, 1.25, 1.65], vertical_alignment="center")
+        with nv1:
+            st.button("◀ Anterior", key="btn_ag_prev", on_click=_cb_mes_anterior, use_container_width=True)
+        with nv2:
+            st.selectbox(
+                "Mês",
+                list(MESES_PT.keys()),
+                format_func=lambda m: MESES_PT[m],
+                key="agenda_mes",
+                label_visibility="collapsed"
+            )
+        with nv3:
+            st.selectbox(
+                "Ano",
+                anos_agenda_lista,
+                key="agenda_ano",
+                label_visibility="collapsed"
+            )
+        with nv4:
+            st.button("Próximo ▶", key="btn_ag_next", on_click=_cb_proximo_mes, use_container_width=True)
+        with nv5:
+            st.button("Mês Atual", key="btn_ag_hoje", on_click=_cb_mes_hoje, disabled=eh_mes_corrente, use_container_width=True)
+        with nv6:
+            filtro_ag_st = st.selectbox(
+                "Status",
+                ["Em Aberto", "Todos do Mês", "Quitados"],
+                key="filt_st_agenda_painel",
+                label_visibility="collapsed"
+            )
+        with nv7:
+            busca_ag = st.text_input(
+                "Filtrar cliente ou placa",
+                key="busca_agenda_painel",
+                label_visibility="collapsed",
+                placeholder="Pesquisar cliente ou placa..."
+            ).strip().lower()
+
+        mes_ag = int(st.session_state["agenda_mes"])
+        ano_ag = int(st.session_state["agenda_ano"])
+        eh_mes_corrente = (mes_ag == hoje.month and ano_ag == hoje.year)
+
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+
+        # Filtra parcelas do mês escolhido
+        if not df_parcelas_ad.empty and not df_apolices.empty:
+            df_mes_full = df_parcelas_ad[
+                (df_parcelas_ad["dt_venc"].dt.month == mes_ag) &
+                (df_parcelas_ad["dt_venc"].dt.year == ano_ag)
+            ].merge(df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")).sort_values("data_vencimento")
+
+            # Se estiver no mês atual e houver atrasados de meses anteriores em aberto, traz no topo com destaque
+            df_atraso_ant = pd.DataFrame()
+            if eh_mes_corrente and filtro_ag_st != "Quitados":
+                primeiro_dia_mes = date(ano_ag, mes_ag, 1)
+                df_atraso_ant = df_parcelas_ad[
+                    (~df_parcelas_ad["repasse_seguradora_pago"]) &
+                    (df_parcelas_ad["dt_venc"].dt.date < primeiro_dia_mes)
+                ].merge(df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")).sort_values("data_vencimento")
+        else:
+            df_mes_full = pd.DataFrame()
+            df_atraso_ant = pd.DataFrame()
+
+        col_cal_esq, col_lista_dir = st.columns([1.25, 2.55], vertical_alignment="top")
+
+        with col_cal_esq:
+            st.markdown(gerar_mini_calendario_html(ano_ag, mes_ag, df_mes_full), unsafe_allow_html=True)
+            tot_m_cal = soma_serie_brl(df_mes_full["valor_total_cliente"]) if not df_mes_full.empty else 0.0
+            ab_m_cal = soma_serie_brl(df_mes_full[~df_mes_full["repasse_seguradora_pago"]]["valor_total_cliente"]) if not df_mes_full.empty else 0.0
+            qt_m_cal = soma_serie_brl(df_mes_full[df_mes_full["repasse_seguradora_pago"]]["valor_total_cliente"]) if not df_mes_full.empty else 0.0
             st.markdown(f"""
-            <div class="sec-header">
-                <div>
-                    <div class="sec-title">Agenda de Vencimentos do Mês ({hoje.strftime('%m/%Y')})</div>
-                    <div class="sec-sub">Exibe somente boletos AD vencidos e os que vencem neste mês — parcelas dos próximos meses só aparecem quando o mês virar</div>
-                </div>
+            <div class="strip-acumulado" style="margin-top:10px; padding:10px 12px;">
+                <div><div class="strip-item-label">Total {MESES_PT[mes_ag][:3]}/{ano_ag}</div><div class="strip-item-val" style="color:#6B11B3;">{brl(tot_m_cal)}</div></div>
+                <div><div class="strip-item-label">Em Aberto</div><div class="strip-item-val" style="color:#D90429;">{brl(ab_m_cal)}</div></div>
+                <div><div class="strip-item-label">Quitado</div><div class="strip-item-val" style="color:#059669;">{brl(qt_m_cal)}</div></div>
             </div>
             """, unsafe_allow_html=True)
-        with hd_dir:
-            busca_ag = st.text_input("Filtrar cliente ou placa", key="busca_agenda_painel", label_visibility="collapsed", placeholder="Pesquisar cliente ou placa...").strip().lower()
 
-        if not df_parcelas_ad.empty and not df_apolices.empty:
-            ultimo_dia_mes_atual = date(hoje.year, hoje.month, calendar.monthrange(hoje.year, hoje.month)[1])
-            df_pend = df_parcelas_ad[
-                (~df_parcelas_ad["repasse_seguradora_pago"]) &
-                (df_parcelas_ad["dt_venc"].dt.date <= ultimo_dia_mes_atual)
-            ].merge(
-                df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")
-            ).sort_values("data_vencimento")
+        with col_lista_dir:
+            df_lista = pd.concat([df_atraso_ant, df_mes_full], ignore_index=True) if not df_atraso_ant.empty else df_mes_full.copy()
 
-            if busca_ag:
-                df_pend = df_pend[
-                    df_pend["cliente_nome"].str.lower().str.contains(busca_ag, na=False) |
-                    df_pend["veiculo_placa"].str.lower().str.contains(busca_ag, na=False) |
-                    df_pend["seguradora"].str.lower().str.contains(busca_ag, na=False)
-                ]
+            if not df_lista.empty:
+                if filtro_ag_st == "Em Aberto":
+                    df_lista = df_lista[~df_lista["repasse_seguradora_pago"]]
+                elif filtro_ag_st == "Quitados":
+                    df_lista = df_lista[df_lista["repasse_seguradora_pago"]]
 
-            if df_pend.empty:
-                st.markdown(f'<div class="empty-state">Todos os boletos AD de {hoje.strftime("%m/%Y")} estão quitados. Os vencimentos do próximo mês aparecerão automaticamente na virada do mês.</div>', unsafe_allow_html=True)
+                if busca_ag:
+                    df_lista = df_lista[
+                        df_lista["cliente_nome"].str.lower().str.contains(busca_ag, na=False) |
+                        df_lista["veiculo_placa"].str.lower().str.contains(busca_ag, na=False) |
+                        df_lista["seguradora"].str.lower().str.contains(busca_ag, na=False)
+                    ]
+
+            if df_lista.empty:
+                st.markdown(
+                    f'<div class="empty-state">Nenhum boleto AD ({filtro_ag_st.lower()}) encontrado para {MESES_PT[mes_ag]}/{ano_ag}. Use as setas acima para consultar outros meses.</div>',
+                    unsafe_allow_html=True
+                )
             else:
-                ordem_apolices = df_pend.groupby("apolice_id", sort=False)["data_vencimento"].min().sort_values().index.tolist()
-
-                for ap_id in ordem_apolices:
-                    grupo = df_pend[df_pend["apolice_id"] == ap_id].sort_values("data_vencimento")
-                    prox = grupo.iloc[0]
-                    dt_v = parse_date_safe(prox["data_vencimento"])
-                    st_lbl = status_vencimento_texto(dt_v, False)
-                    urg = eh_parcela_urgente(dt_v, False)
+                for _, item_p in df_lista.iterrows():
+                    dt_v = parse_date_safe(item_p["data_vencimento"])
+                    quitado = bool(item_p["cliente_pagou"] and item_p["repasse_seguradora_pago"])
+                    st_lbl = status_vencimento_texto(dt_v, quitado)
+                    urg = eh_parcela_urgente(dt_v, quitado)
                     prefixo_key = "cli_card_urg_" if urg else "cli_card_ok_"
-                    extra_atraso = f" ({len(grupo)} em aberto até {hoje.strftime('%m/%Y')})" if len(grupo) > 1 else ""
 
-                    col_card, col_btn = st.columns([4.6, 1.4], vertical_alignment="center")
+                    col_card, col_btn = st.columns([4.1, 1.5], vertical_alignment="center")
                     with col_card:
                         label_card = (
-                            f"**{prox['cliente_nome']}**   `{prox['veiculo_placa']}`   •   {prox['seguradora']}\n"
-                            f"*Parcela {int(prox['numero_parcela']):02d}/{int(prox['total_parcelas']):02d}{extra_atraso}  •  {st_lbl}  •  Total: {brl(prox['valor_total_cliente'])}  •  Clique para abrir*"
+                            f"**{item_p['cliente_nome']}**   `{item_p['veiculo_placa']}`   •   {item_p['seguradora']}\n"
+                            f"*Parcela {int(item_p['numero_parcela']):02d}/{int(item_p['total_parcelas']):02d}  •  {st_lbl}  •  Total: {brl(item_p['valor_total_cliente'])}  •  Clique para abrir*"
                         )
-                        if st.button(label_card, key=f"{prefixo_key}{ap_id}", use_container_width=True):
-                            modal_cliente_completo(ap_id)
+                        if st.button(label_card, key=f"{prefixo_key}{item_p['id']}", use_container_width=True):
+                            modal_cliente_completo(item_p["apolice_id"])
                     with col_btn:
-                        if st.button(f"Quitar • {brl(prox['valor_total_cliente'])}", key=f"cli_quit_{prox['id']}", type="primary", use_container_width=True):
-                            supabase.table("seguros_parcelas").update({
-                                "repasse_seguradora_pago": True,
-                                "data_repasse_seguradora": hoje.isoformat(),
-                                "cliente_pagou": True,
-                                "data_pagamento_cliente": hoje.isoformat()
-                            }).eq("id", prox["id"]).execute()
-                            limpar_cache()
-                            st.rerun()
-        else:
-            st.markdown(f'<div class="empty-state">Nenhum vencimento de boleto AD pendente para {hoje.strftime("%m/%Y")}.</div>', unsafe_allow_html=True)
+                        if quitado:
+                            if st.button("Quitado • Desfazer", key=f"cli_unquit_{item_p['id']}", use_container_width=True):
+                                supabase.table("seguros_parcelas").update({
+                                    "repasse_seguradora_pago": False,
+                                    "data_repasse_seguradora": None,
+                                    "cliente_pagou": False,
+                                    "data_pagamento_cliente": None
+                                }).eq("id", item_p["id"]).execute()
+                                limpar_cache()
+                                st.rerun()
+                        else:
+                            if st.button(f"Quitar • {brl(item_p['valor_total_cliente'])}", key=f"cli_quit_{item_p['id']}", type="primary", use_container_width=True):
+                                supabase.table("seguros_parcelas").update({
+                                    "repasse_seguradora_pago": True,
+                                    "data_repasse_seguradora": hoje.isoformat(),
+                                    "cliente_pagou": True,
+                                    "data_pagamento_cliente": hoje.isoformat()
+                                }).eq("id", item_p["id"]).execute()
+                                limpar_cache()
+                                st.rerun()
 
 # === FIM DA PARTE 2 ===
 # ==============================================================================
@@ -2498,7 +2787,6 @@ with tab_cadastro:
         </div>
         """, unsafe_allow_html=True)
 
-        # Seletor rápido de cliente já existente na carteira
         if not df_apolices.empty:
             clientes_unicos = {}
             for _, r_cl in df_apolices.iterrows():
@@ -2651,7 +2939,6 @@ with tab_cadastro:
 
             is_ituran_cad = eh_ituran(seguradora)
 
-            # Quadro de Franquia (N/A ou Valor)
             fr1, fr2 = st.columns([1.2, 1.0])
             with fr1:
                 franquia_modo = st.selectbox(
@@ -2748,7 +3035,7 @@ with tab_cadastro:
                     st.markdown(f"""
                     <div style="background:#F1F5F9; border:1px solid #CBD5E1; border-radius:10px; padding:10px 14px; margin-top:4px;">
                         <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#475569;">Valor Indenizado</div>
-                        <div style="font-family:'Montserrat',sans-serif; font-size:18px; font-weight:800; color:#4C1D95; margin-top:2px;">{brl(valor_coberto)}</div>
+                        <div style="font-family:'Montserrat',sans-serif; font-size:18px; font-weight:800; color:#6B11B3; margin-top:2px;">{brl(valor_coberto)}</div>
                     </div>
                     """, unsafe_allow_html=True)
 
@@ -2928,7 +3215,6 @@ with tab_cadastro:
                         key=f"cad_radio_rastr_{ver}",
                         label_visibility="collapsed"
                     )
-                    # Garante campo sempre zerado (0,00) ao alternar modo ou ativar pela primeira vez
                     if st.session_state.get(k_prev_modo) != modo_rastr:
                         st.session_state[k_prev_modo] = modo_rastr
                         st.session_state[k_tot_cli] = 0.0
@@ -2973,7 +3259,6 @@ with tab_cadastro:
                             valor_total_cliente = soma_brl(valor_seguro_mensal, valor_rastreador_mensal)
                             st.caption(f"Somando seguro ({brl(valor_seguro_mensal)}) + rastreador ({brl(valor_rastreador_mensal)}), o total fica em {brl(valor_total_cliente)}/mês.")
                 else:
-                    # Ao desligar o rastreador, limpa os valores salvos para voltar sempre em R$ 0,00
                     st.session_state.pop(k_tot_cli, None)
                     st.session_state.pop(k_val_rastr, None)
                     st.session_state.pop(k_prev_modo, None)
@@ -3267,13 +3552,8 @@ with tab_mensal:
             """, unsafe_allow_html=True)
 
             fm1, fm2, fm3, fm4 = st.columns([1.1, 0.9, 1.4, 1.6])
-            meses_nomes = {
-                1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
-                5: "Maio", 6: "Junho", 7: "Julho", 8: "Agosto",
-                9: "Setembro", 10: "Outubro", 11: "Novembro", 12: "Dezembro"
-            }
             with fm1:
-                mes_sel = st.selectbox("Mês de Referência", list(meses_nomes.keys()), format_func=lambda m: meses_nomes[m], index=hoje.month - 1)
+                mes_sel = st.selectbox("Mês de Referência", list(MESES_PT.keys()), format_func=lambda m: MESES_PT[m], index=hoje.month - 1)
             with fm2:
                 anos_disp = sorted(list(set(df_parcelas_ad["dt_venc"].dt.year.tolist() + [hoje.year])))
                 ano_sel = st.selectbox("Ano", anos_disp, index=anos_disp.index(hoje.year))
@@ -3304,7 +3584,7 @@ with tab_mensal:
             st.markdown("<hr style='margin:12px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
 
             if df_m.empty:
-                st.markdown(f'<div class="empty-state">Nenhum boleto AD encontrado para {meses_nomes[mes_sel]}/{ano_sel} com os filtros aplicados.</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="empty-state">Nenhum boleto AD encontrado para {MESES_PT[mes_sel]}/{ano_sel} com os filtros aplicados.</div>', unsafe_allow_html=True)
             else:
                 for _, r in df_m.iterrows():
                     dt_v = parse_date_safe(r["data_vencimento"])
@@ -3710,7 +3990,7 @@ with tab_backup:
 # ==============================================================================
 st.markdown("""
 <div class="ad-footer">
-    <span>O caminho é seu, a responsabilidade é nossa</span>
+    <span>O caminho é seu, a responsabilidade é nossa • @ad.rastreamentos • (84) 99930-5771 • 0800 150 0209</span>
     <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
 </div>
 """, unsafe_allow_html=True)
