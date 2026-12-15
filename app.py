@@ -44,7 +44,6 @@ st.markdown("""
         background: linear-gradient(160deg, #E5EAF3 0%, #F4F6FA 48%, #E9EDF5 100%);
     }
 
-    /* Remove ícones de âncora e excesso visual padrão do Streamlit */
     [data-testid="stHeaderActionElements"],
     a.header-anchor {
         display: none !important;
@@ -181,8 +180,8 @@ st.markdown("""
         position: relative;
         overflow: hidden;
     }
-    .kpi-accent-purple { border-top: 4px solid #6D28D9; }
-    .kpi-accent-amber  { border-top: 4px solid #D97706; }
+    .kpi-accent-purple  { border-top: 4px solid #6D28D9; }
+    .kpi-accent-amber   { border-top: 4px solid #D97706; }
     .kpi-accent-crimson { border-top: 4px solid #E11D48; }
     .kpi-accent-emerald { border-top: 4px solid #059669; }
 
@@ -197,7 +196,7 @@ st.markdown("""
     }
     .kpi-value {
         font-family: 'Montserrat', sans-serif;
-        font-size: 27px;
+        font-size: 26px;
         font-weight: 800;
         letter-spacing: -0.6px;
         color: #0F172A;
@@ -273,7 +272,7 @@ st.markdown("""
         color: #4C1D95;
     }
 
-    /* Avatar com Iniciais (Substitui Emojis de Pessoa) */
+    /* Avatar com Iniciais */
     .client-row-head {
         display: flex;
         align-items: center;
@@ -322,6 +321,11 @@ st.markdown("""
         background: linear-gradient(135deg, #EDE9FE 0%, #DDD6FE 100%);
         color: #4C1D95;
         border: 1px solid #C4B5FD;
+    }
+    .pill-neutral {
+        background: linear-gradient(135deg, #F1F5F9 0%, #E2E8F0 100%);
+        color: #334155;
+        border: 1px solid #CBD5E1;
     }
     .pill-danger {
         background: linear-gradient(135deg, #FFE4E6 0%, #FECDD3 100%);
@@ -377,7 +381,7 @@ st.markdown("""
         line-height: 1.75;
     }
 
-    /* Blocos de Cobrança x Repasse (Controle Mensal) */
+    /* Blocos de Cobrança x Repasse x Acumulado */
     .box-cobranca {
         background: linear-gradient(145deg, #FFFFFF 0%, #F1F5F9 100%);
         border: 1px solid #CBD5E1;
@@ -393,6 +397,32 @@ st.markdown("""
         border-radius: 12px;
         padding: 14px 16px;
         margin-bottom: 8px;
+    }
+    .strip-acumulado {
+        background: linear-gradient(90deg, #F8FAFC 0%, #F1F5F9 100%);
+        border: 1px solid #CBD5E1;
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-top: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #334155;
+    }
+    .strip-item-label {
+        font-size: 10.5px;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #64748B;
+        letter-spacing: 0.4px;
+    }
+    .strip-item-val {
+        font-family: 'Montserrat', sans-serif;
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0F172A;
     }
 
     /* Containers e Botões Profissionais */
@@ -431,7 +461,6 @@ st.markdown("""
         color: #5B21B6 !important;
     }
 
-    /* Inputs mais nítidos */
     .stTextInput input, .stNumberInput input, .stDateInput input, [data-baseweb="select"] > div {
         border-radius: 9px !important;
         border-color: #CBD5E1 !important;
@@ -464,7 +493,7 @@ def init_supabase() -> Client:
 supabase = init_supabase()
 
 # ==============================================================================
-# FUNÇÕES AUXILIARES: FORMATADORES, FIPE, PARSER DE PDF E CRONOGRAMA
+# FUNÇÕES AUXILIARES: FORMATADORES, FIPE (DUPLA API), PDF E CÁLCULOS
 # ==============================================================================
 def brl(valor) -> str:
     try:
@@ -476,7 +505,7 @@ def brl(valor) -> str:
 def parse_brl_float(texto: str) -> float:
     if not texto:
         return 0.0
-    limpo = re.sub(r"[^\d,.-]", "", texto).replace(".", "").replace(",", ".")
+    limpo = re.sub(r"[^\d,.-]", "", str(texto)).replace(".", "").replace(",", ".")
     try:
         return float(limpo)
     except ValueError:
@@ -507,41 +536,104 @@ def iniciais_cliente(nome: str) -> str:
         return partes[0][:2].upper()
     return (partes[0][0] + partes[-1][0]).upper()
 
-@st.cache_data(ttl=86400, show_spinner=False)
+def normalizar_codigo_fipe(codigo: str) -> str:
+    digitos = re.sub(r"\D", "", str(codigo or ""))
+    if len(digitos) == 7:
+        return f"{digitos[:6]}-{digitos[6]}"
+    return str(codigo or "").strip()
+
+def extrair_ano_modelo_texto(modelo_texto: str) -> str:
+    anos = re.findall(r"(?:19|20)\d{2}", str(modelo_texto or ""))
+    return anos[-1] if anos else ""
+
 def consultar_fipe_por_codigo(codigo_fipe: str, ano_modelo: str = "") -> dict:
-    resultado = {"valor": 0.0, "modelo": ""}
-    if not codigo_fipe:
+    """Consulta FIPE via Parallelum v2 (fipe.parallelum.com.br) com fallback BrasilAPI."""
+    resultado = {"valor": 0.0, "modelo": "", "ano": "", "fonte": ""}
+    cod_fmt = normalizar_codigo_fipe(codigo_fipe)
+    if not cod_fmt:
         return resultado
-    cod_limpo = codigo_fipe.strip()
-    for tipo in ["motos", "carros", "caminhoes"]:
+
+    headers = {"User-Agent": "AD-Gestao-Seguros/2.0"}
+    if cod_fmt.startswith("8"):
+        tipos = ["motorcycles", "cars", "trucks"]
+    elif cod_fmt.startswith("5"):
+        tipos = ["trucks", "cars", "motorcycles"]
+    else:
+        tipos = ["cars", "motorcycles", "trucks"]
+
+    # 1) API Parallelum v2
+    for tipo in tipos:
         try:
             r = requests.get(
-                f"https://parallelum.com.br/fipe/api/v2/{tipo}/{cod_limpo}/years",
-                timeout=6
+                f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years",
+                headers=headers,
+                timeout=8
             )
             if r.status_code == 200:
                 anos = r.json()
-                if anos:
-                    alvo = anos[0]["code"]
+                if isinstance(anos, list) and len(anos) > 0:
+                    alvo = None
                     if ano_modelo:
                         for item in anos:
-                            if str(ano_modelo) in item.get("name", ""):
+                            if str(ano_modelo) in str(item.get("name", "")) or str(ano_modelo) in str(item.get("code", "")):
                                 alvo = item["code"]
                                 break
+                    if not alvo:
+                        nao_zero = [a for a in anos if not str(a.get("code", "")).startswith("32000")]
+                        alvo = (nao_zero[0] if nao_zero else anos[0])["code"]
+
                     r2 = requests.get(
-                        f"https://parallelum.com.br/fipe/api/v2/{tipo}/{cod_limpo}/years/{alvo}",
-                        timeout=6
+                        f"https://fipe.parallelum.com.br/api/v2/{tipo}/{cod_fmt}/years/{alvo}",
+                        headers=headers,
+                        timeout=8
                     )
                     if r2.status_code == 200:
                         info = r2.json()
-                        resultado["valor"] = parse_brl_float(info.get("price", ""))
-                        marca = info.get("brand", "")
-                        mod = info.get("model", "")
-                        ano_r = info.get("modelYear", "")
-                        resultado["modelo"] = f"{marca} {mod} - {ano_r}".strip()
-                        return resultado
+                        val = parse_brl_float(info.get("price", ""))
+                        if val > 0:
+                            marca = info.get("brand", "")
+                            mod = info.get("model", "")
+                            ano_r = info.get("modelYear", "")
+                            resultado["valor"] = val
+                            resultado["modelo"] = f"{marca} {mod} - {ano_r}".strip()
+                            resultado["ano"] = str(ano_r)
+                            resultado["fonte"] = "Parallelum FIPE"
+                            return resultado
         except Exception:
             continue
+
+    # 2) Fallback BrasilAPI FIPE
+    try:
+        rb = requests.get(
+            f"https://brasilapi.com.br/api/fipe/preco/v1/{cod_fmt}",
+            headers=headers,
+            timeout=8
+        )
+        if rb.status_code == 200:
+            itens = rb.json()
+            if isinstance(itens, list) and len(itens) > 0:
+                escolhido = None
+                if ano_modelo:
+                    for it in itens:
+                        if str(ano_modelo) == str(it.get("anoModelo", "")):
+                            escolhido = it
+                            break
+                if not escolhido:
+                    nao_zero = [it for it in itens if str(it.get("anoModelo", "")) != "32000"]
+                    escolhido = nao_zero[0] if nao_zero else itens[0]
+                val = parse_brl_float(escolhido.get("valor", ""))
+                if val > 0:
+                    marca = escolhido.get("marca", "")
+                    mod = escolhido.get("modelo", "")
+                    ano_r = escolhido.get("anoModelo", "")
+                    resultado["valor"] = val
+                    resultado["modelo"] = f"{marca} {mod} - {ano_r}".strip()
+                    resultado["ano"] = str(ano_r)
+                    resultado["fonte"] = "BrasilAPI FIPE"
+                    return resultado
+    except Exception:
+        pass
+
     return resultado
 
 def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
@@ -630,7 +722,7 @@ def extrair_dados_apolice_pdf(arquivo_bytes: bytes) -> dict:
 
     m_fipe = re.search(r"C[óo]digo FIPE:\s*([0-9-]+)", texto, re.I)
     if m_fipe:
-        dados["codigo_fipe"] = m_fipe.group(1).strip()
+        dados["codigo_fipe"] = normalizar_codigo_fipe(m_fipe.group(1).strip())
 
     m_pct = re.search(r"(\d{2,3})%\s*do valor da tabela FIPE", texto, re.I)
     if m_pct:
@@ -725,6 +817,53 @@ def gerar_cronograma_parcelas(
             })
     return cronograma
 
+def calcular_resumo_apolice(ap_row, df_pa: pd.DataFrame) -> dict:
+    """Calcula acumulados já pagos, repassados e ganhos reais da AD para uma apólice."""
+    if df_pa.empty:
+        p_ap = pd.DataFrame()
+    else:
+        p_ap = df_pa[df_pa["apolice_id"] == ap_row["id"]]
+
+    tot_parc = len(p_ap) if not p_ap.empty else int(ap_row.get("qtd_parcelas") or 12)
+    pagas_cli = p_ap[p_ap["cliente_pagou"]] if not p_ap.empty else pd.DataFrame()
+    pendentes_cli = p_ap[~p_ap["cliente_pagou"]] if not p_ap.empty else pd.DataFrame()
+    repassadas = p_ap[p_ap["repasse_seguradora_pago"]] if not p_ap.empty else pd.DataFrame()
+
+    qtd_pagas = len(pagas_cli)
+    recebido_cliente = float(pagas_cli["valor_total_cliente"].sum()) if not pagas_cli.empty else 0.0
+    repassado_seg = float(repassadas["valor_seguro_real"].sum()) if not repassadas.empty else 0.0
+    rastreador_recebido = float(pagas_cli["valor_rastreador"].sum()) if not pagas_cli.empty else 0.0
+    rastreador_previsto = float(p_ap["valor_rastreador"].sum()) if not p_ap.empty else 0.0
+    falta_receber = float(pendentes_cli["valor_total_cliente"].sum()) if not pendentes_cli.empty else 0.0
+
+    comissao_val = float(ap_row.get("comissao_valor") or 0.0)
+    comissao_rec = comissao_val if bool(ap_row.get("comissao_recebida")) else 0.0
+
+    return {
+        "qtd_pagas": qtd_pagas,
+        "tot_parc": tot_parc,
+        "recebido_cliente": round(recebido_cliente, 2),
+        "repassado_seg": round(repassado_seg, 2),
+        "rastreador_recebido": round(rastreador_recebido, 2),
+        "rastreador_previsto": round(rastreador_previsto, 2),
+        "falta_receber": round(falta_receber, 2),
+        "comissao_val": round(comissao_val, 2),
+        "comissao_rec": round(comissao_rec, 2),
+        "ganho_ad_realizado": round(rastreador_recebido + comissao_rec, 2),
+        "ganho_ad_acumulado": round(rastreador_recebido + comissao_val, 2),
+        "ganho_ad_total_contrato": round(rastreador_previsto + comissao_val, 2),
+    }
+
+def resetar_formulario_cadastro(mensagem_sucesso: str = ""):
+    """Limpa todos os campos e reinicia o componente de upload PDF."""
+    ver_atual = int(st.session_state.get("cad_form_ver", 0))
+    for k in list(st.session_state.keys()):
+        if k.startswith("cad_") or k in ["ultimo_pdf_nome", "cad_parcelas_pdf"]:
+            del st.session_state[k]
+    st.session_state["cad_form_ver"] = ver_atual + 1
+    if mensagem_sucesso:
+        st.session_state["cad_flash_ok"] = mensagem_sucesso
+
 # ==============================================================================
 # CARREGAMENTO DE DADOS DO SUPABASE
 # ==============================================================================
@@ -801,7 +940,7 @@ if alertas_2dias:
     )
 
 # ==============================================================================
-# NAVEGAÇÃO PRINCIPAL (6 ABAS EXECUTIVAS SEM EMOJIS)
+# NAVEGAÇÃO PRINCIPAL (6 ABAS EXECUTIVAS)
 # ==============================================================================
 tab_painel, tab_cadastro, tab_mensal, tab_comissoes, tab_carteira, tab_backup = st.tabs([
     "Painel Executivo",
@@ -813,7 +952,7 @@ tab_painel, tab_cadastro, tab_mensal, tab_comissoes, tab_carteira, tab_backup = 
 ])
 
 # ==============================================================================
-# ABA 1: PAINEL EXECUTIVO
+# ABA 1: PAINEL EXECUTIVO (CLIENTES AGRUPADOS + EXPANDER DE PARCELAS FUTURAS)
 # ==============================================================================
 with tab_painel:
     mes_atual = hoje.month
@@ -842,7 +981,7 @@ with tab_painel:
         <div class="kpi-card kpi-accent-purple">
             <div class="kpi-label">Faturamento Mensal</div>
             <div class="kpi-value kpi-value-purple">{brl(total_cobrado_mes)}</div>
-            <div class="kpi-meta">Volume total faturado no mês</div>
+            <div class="kpi-meta">Volume total previsto no mês</div>
         </div>
         """, unsafe_allow_html=True)
     with c2:
@@ -858,7 +997,7 @@ with tab_painel:
         <div class="kpi-card kpi-accent-crimson">
             <div class="kpi-label">Receita Recorrente AD</div>
             <div class="kpi-value kpi-value-crimson">{brl(receita_rastreador_mes)}</div>
-            <div class="kpi-meta">Serviços agregados no período</div>
+            <div class="kpi-meta">Rastreamento agregado no mês</div>
         </div>
         """, unsafe_allow_html=True)
     with c4:
@@ -976,28 +1115,48 @@ with tab_painel:
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
     with st.container(border=True):
-        st.markdown("""
-        <div class="sec-header">
-            <div>
-                <div class="sec-title">Agenda de Vencimentos e Repasses</div>
-                <div class="sec-sub">Próximos compromissos ordenados por prioridade de liquidação</div>
+        hd_esq, hd_dir = st.columns([3.0, 1.5])
+        with hd_esq:
+            st.markdown("""
+            <div class="sec-header">
+                <div>
+                    <div class="sec-title">Agenda de Vencimentos por Cliente</div>
+                    <div class="sec-sub">Exibe o próximo vencimento de cada segurado — clique na caixa abaixo do cliente para abrir as demais parcelas</div>
+                </div>
             </div>
-        </div>
-        """, unsafe_allow_html=True)
+            """, unsafe_allow_html=True)
+        with hd_dir:
+            busca_ag = st.text_input("Filtrar cliente ou placa", key="busca_agenda_painel", label_visibility="collapsed", placeholder="Pesquisar cliente ou placa...").strip().lower()
 
         if not df_parcelas.empty and not df_apolices.empty:
-            df_v = df_parcelas[~df_parcelas["repasse_seguradora_pago"]].merge(
+            df_pend = df_parcelas[~df_parcelas["repasse_seguradora_pago"]].merge(
                 df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")
-            ).sort_values("data_vencimento").head(25)
+            ).sort_values("data_vencimento")
 
-            if df_v.empty:
-                st.markdown('<div class="empty-state">Todos os repasses programados estão liquidados.</div>', unsafe_allow_html=True)
+            if busca_ag:
+                df_pend = df_pend[
+                    df_pend["cliente_nome"].str.lower().str.contains(busca_ag, na=False) |
+                    df_pend["veiculo_placa"].str.lower().str.contains(busca_ag, na=False) |
+                    df_pend["seguradora"].str.lower().str.contains(busca_ag, na=False)
+                ]
+
+            if df_pend.empty:
+                st.markdown('<div class="empty-state">Nenhum vencimento pendente encontrado.</div>', unsafe_allow_html=True)
             else:
-                for _, item in df_v.iterrows():
-                    dt_v = parse_date_safe(item["data_vencimento"])
+                ordem_apolices = df_pend.groupby("apolice_id", sort=False)["data_vencimento"].min().sort_values().index.tolist()
+
+                for ap_id in ordem_apolices:
+                    grupo = df_pend[df_pend["apolice_id"] == ap_id].sort_values("data_vencimento")
+                    prox = grupo.iloc[0]
+                    demais = grupo.iloc[1:]
+
+                    ap_row = df_apolices[df_apolices["id"] == ap_id].iloc[0]
+                    res_ap = calcular_resumo_apolice(ap_row, df_parcelas)
+
+                    dt_v = parse_date_safe(prox["data_vencimento"])
                     diff = (dt_v - hoje).days
 
-                    if diff < 0 and not item["cliente_pagou"]:
+                    if diff < 0 and not prox["cliente_pagou"]:
                         tag_status = f'<span class="pill pill-danger">Vencido ({abs(diff)}d) • Aguardando Cliente</span>'
                     elif diff == 0:
                         tag_status = '<span class="pill pill-warn">Vence Hoje</span>'
@@ -1006,8 +1165,9 @@ with tab_painel:
                     else:
                         tag_status = f'<span class="pill pill-success">Vencimento {dt_v.strftime("%d/%m/%Y")}</span>'
 
-                    tag_parc = f'<span class="pill pill-parcela">Parcela {int(item["numero_parcela"]):02d}/{int(item["total_parcelas"]):02d}</span>'
-                    iniciais = iniciais_cliente(item["cliente_nome"])
+                    tag_parc = f'<span class="pill pill-parcela">Parcela {int(prox["numero_parcela"]):02d}/{int(prox["total_parcelas"]):02d}</span>'
+                    tag_rest = f'<span class="pill pill-neutral">{len(grupo)} em aberto</span>'
+                    iniciais = iniciais_cliente(prox["cliente_nome"])
 
                     col_info, col_seg, col_val, col_acao = st.columns([3.3, 2.2, 2.5, 2.0])
                     with col_info:
@@ -1015,48 +1175,92 @@ with tab_painel:
                         <div class="client-row-head">
                             <div class="avatar-initials">{iniciais}</div>
                             <div>
-                                <div class="client-name">{item['cliente_nome']} &nbsp;{tag_parc}</div>
-                                <div class="client-meta">{item['veiculo_modelo'] or 'Veículo'} • Placa <b>{item['veiculo_placa']}</b></div>
+                                <div class="client-name">{prox['cliente_nome']} &nbsp;{tag_parc} &nbsp;{tag_rest}</div>
+                                <div class="client-meta">{prox['veiculo_modelo'] or 'Veículo'} • Placa <b>{prox['veiculo_placa']}</b></div>
                             </div>
                         </div>
                         """, unsafe_allow_html=True)
                     with col_seg:
                         st.markdown(
-                            f"<div style='font-weight:700; color:#1E293B; margin-bottom:4px;'>{item['seguradora']}</div>{tag_status}",
+                            f"<div style='font-weight:700; color:#1E293B; margin-bottom:4px;'>{prox['seguradora']}</div>{tag_status}",
                             unsafe_allow_html=True
                         )
                     with col_val:
-                        pg_cli = "Cliente Quitado" if item["cliente_pagou"] else "Aguardando Cliente"
-                        cor_pg = "#047857" if item["cliente_pagou"] else "#B45309"
+                        pg_cli = "Cliente Quitado" if prox["cliente_pagou"] else "Aguardando Cliente"
+                        cor_pg = "#047857" if prox["cliente_pagou"] else "#B45309"
                         st.markdown(
-                            f"<div style='font-size:13px;'>Repasse: <b>{brl(item['valor_seguro_real'])}</b> &nbsp;|&nbsp; Adicional: <b>{brl(item['valor_rastreador'])}</b></div>"
-                            f"<div style='font-size:12.5px; margin-top:2px;'>Total: <b>{brl(item['valor_total_cliente'])}</b> • <span style='color:{cor_pg}; font-weight:700;'>{pg_cli}</span></div>",
+                            f"<div style='font-size:13px;'>Repasse: <b>{brl(prox['valor_seguro_real'])}</b> &nbsp;|&nbsp; Rastreador: <b>{brl(prox['valor_rastreador'])}</b></div>"
+                            f"<div style='font-size:12.5px; margin-top:2px;'>Total: <b>{brl(prox['valor_total_cliente'])}</b> • <span style='color:{cor_pg}; font-weight:700;'>{pg_cli}</span></div>",
                             unsafe_allow_html=True
                         )
                     with col_acao:
                         b1, b2 = st.columns(2)
                         with b1:
-                            if st.button("Quitar", key=f"rep_p1_{item['id']}", type="primary", use_container_width=True):
+                            if st.button("Quitar", key=f"rep_p1_{prox['id']}", type="primary", use_container_width=True):
                                 supabase.table("seguros_parcelas").update({
                                     "repasse_seguradora_pago": True,
                                     "data_repasse_seguradora": hoje.isoformat(),
                                     "cliente_pagou": True,
                                     "data_pagamento_cliente": hoje.isoformat()
-                                }).eq("id", item["id"]).execute()
+                                }).eq("id", prox["id"]).execute()
                                 limpar_cache()
                                 st.rerun()
                         with b2:
-                            if st.button("Detalhes", key=f"ver_p1_{item['id']}", use_container_width=True):
-                                st.session_state["ficha_apolice_id"] = item["apolice_id"]
-                                st.toast("Ficha carregada na aba Carteira de Apólices.")
+                            if st.button("Detalhes", key=f"ver_p1_{prox['id']}", use_container_width=True):
+                                st.session_state["ficha_apolice_id"] = ap_id
+                                st.toast("Prontuário carregado na aba Carteira de Apólices.")
+
+                    # Caixa expansível com os demais vencimentos + resumo acumulado deste cliente
+                    if len(demais) > 0:
+                        rotulo_exp = f"Ver demais vencimentos de {prox['cliente_nome']} ({len(demais)} parcela(s) futura(s) • {res_ap['qtd_pagas']:02d}/{res_ap['tot_parc']:02d} já pagas)"
+                    else:
+                        rotulo_exp = f"Ver posição financeira acumulada de {prox['cliente_nome']} ({res_ap['qtd_pagas']:02d}/{res_ap['tot_parc']:02d} já pagas)"
+
+                    with st.expander(rotulo_exp):
+                        txt_rastr = f"Rastreador Recebido: {brl(res_ap['rastreador_recebido'])}" if ap_row["inclui_rastreador"] else "Sem Rastreador"
+                        st.markdown(f"""
+                        <div class="strip-acumulado" style="margin-top:0; margin-bottom:10px;">
+                            <div><div class="strip-item-label">Já Recebido do Cliente</div><div class="strip-item-val" style="color:#4C1D95;">{brl(res_ap['recebido_cliente'])}</div></div>
+                            <div><div class="strip-item-label">Já Repassado Seguradora</div><div class="strip-item-val">{brl(res_ap['repassado_seg'])}</div></div>
+                            <div><div class="strip-item-label">Ganho AD ({txt_rastr} + Com.)</div><div class="strip-item-val" style="color:#047857;">{brl(res_ap['ganho_ad_acumulado'])}</div></div>
+                            <div><div class="strip-item-label">Saldo Restante a Receber</div><div class="strip-item-val" style="color:#B45309;">{brl(res_ap['falta_receber'])}</div></div>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                        if not demais.empty:
+                            for _, sub_p in demais.iterrows():
+                                dt_sub = parse_date_safe(sub_p["data_vencimento"])
+                                s_c1, s_c2, s_c3, s_c4 = st.columns([1.6, 2.0, 3.2, 1.4])
+                                with s_c1:
+                                    st.markdown(f"<span class='pill pill-parcela'>Parcela {int(sub_p['numero_parcela']):02d}/{int(sub_p['total_parcelas']):02d}</span>", unsafe_allow_html=True)
+                                with s_c2:
+                                    st.markdown(f"**Vencimento:** {dt_sub.strftime('%d/%m/%Y')}")
+                                with s_c3:
+                                    st.markdown(f"Seguro: **{brl(sub_p['valor_seguro_real'])}** | Rastr.: **{brl(sub_p['valor_rastreador'])}** | Total: **{brl(sub_p['valor_total_cliente'])}**")
+                                with s_c4:
+                                    if st.button("Quitar", key=f"sub_rep_{sub_p['id']}", use_container_width=True):
+                                        supabase.table("seguros_parcelas").update({
+                                            "repasse_seguradora_pago": True,
+                                            "data_repasse_seguradora": hoje.isoformat(),
+                                            "cliente_pagou": True,
+                                            "data_pagamento_cliente": hoje.isoformat()
+                                        }).eq("id", sub_p["id"]).execute()
+                                        limpar_cache()
+                                        st.rerun()
+
                     st.markdown("<hr style='margin:10px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
         else:
             st.markdown('<div class="empty-state">Nenhum vencimento pendente registrado.</div>', unsafe_allow_html=True)
             # ==============================================================================
-# ABA 2: NOVA APÓLICE (IMPORTAÇÃO PDF + FIPE + ESTRUTURA FINANCEIRA)
+# ABA 2: NOVA APÓLICE (IMPORTAÇÃO PDF + FIPE AUTOMÁTICA + RESET TOTAL)
 # ==============================================================================
 with tab_cadastro:
-    # Inicializa estado padrão do formulário
+    ver = int(st.session_state.get("cad_form_ver", 0))
+
+    if "cad_flash_ok" in st.session_state:
+        msg_ok = st.session_state.pop("cad_flash_ok")
+        st.success(msg_ok)
+
     defaults_cad = {
         "cad_cliente_nome": "",
         "cad_cliente_cpf": "",
@@ -1100,17 +1304,15 @@ with tab_cadastro:
             pdf_file = st.file_uploader(
                 "Selecionar documento PDF da apólice",
                 type=["pdf"],
-                key="pdf_apolice_upload",
+                key=f"pdf_apolice_upload_{ver}",
                 label_visibility="collapsed"
             )
         with col_reset:
             if st.button("Limpar Formulário", use_container_width=True):
-                for k in list(st.session_state.keys()):
-                    if k.startswith("cad_") or k in ["ultimo_pdf_nome", "cad_parcelas_pdf"]:
-                        del st.session_state[k]
+                resetar_formulario_cadastro()
                 st.rerun()
 
-    if pdf_file is not None and st.session_state.get("ultimo_pdf_nome") != pdf_file.name:
+    if pdf_file is not None and st.session_state.get("ultimo_pdf_nome") != f"{ver}_{pdf_file.name}":
         with st.spinner("Processando documento e consultando referência FIPE..."):
             extraido = extrair_dados_apolice_pdf(pdf_file.read())
             st.session_state["cad_cliente_nome"] = extraido["cliente_nome"]
@@ -1135,14 +1337,31 @@ with tab_cadastro:
             st.session_state["cad_dia_vencimento"] = extraido["dia_vencimento_real"]
             st.session_state["cad_parcelas_pdf"] = extraido["parcelas_extraidas"]
 
+            # Sincroniza seletores dependentes
+            lista_segs_init = ["Suhai Seguradora", "Ituran Brasil", "Tokio Marine", "Porto Seguro", "Outra Seguradora"]
+            st.session_state[f"cad_sel_seg_{ver}"] = extraido["seguradora"] if extraido["seguradora"] in lista_segs_init else "Outra Seguradora"
+
+            opcoes_pct_init = ["100%", "90%", "80%", "70%", "60%", "50%", "Outro (Digitar)"]
+            pct_str_init = f"{int(extraido['percentual_fipe'])}%"
+            st.session_state[f"cad_sel_pct_{ver}"] = pct_str_init if pct_str_init in opcoes_pct_init else "Outro (Digitar)"
+
+            # Calcula sugestão inicial de parcelas já liquidadas
+            if extraido["parcelas_extraidas"] and len(extraido["parcelas_extraidas"]) == int(extraido["qtd_parcelas"]):
+                sug_p = sum(1 for p in extraido["parcelas_extraidas"] if parse_date_safe(p["vencimento"]) < hoje)
+            else:
+                sug_p = sum(
+                    1 for i in range(int(extraido["qtd_parcelas"]))
+                    if add_months(extraido["vigencia_inicio"], i, int(extraido["dia_vencimento_real"])) < hoje
+                )
+            st.session_state[f"cad_parc_pagas_{ver}"] = min(int(sug_p), int(extraido["qtd_parcelas"]))
+
             if extraido["codigo_fipe"]:
-                ano_match = re.search(r"(19|20)\d{2}", extraido["veiculo_modelo"])
-                ano_str = ano_match.group(0) if ano_match else ""
+                ano_str = extrair_ano_modelo_texto(extraido["veiculo_modelo"])
                 fipe_res = consultar_fipe_por_codigo(extraido["codigo_fipe"], ano_str)
                 if fipe_res["valor"] > 0:
                     st.session_state["cad_valor_fipe"] = fipe_res["valor"]
 
-            st.session_state["ultimo_pdf_nome"] = pdf_file.name
+            st.session_state["ultimo_pdf_nome"] = f"{ver}_{pdf_file.name}"
             st.toast("Dados extraídos com sucesso. Revise os campos abaixo.")
             st.rerun()
 
@@ -1174,21 +1393,22 @@ with tab_cadastro:
             with v1:
                 veiculo_placa = st.text_input("Placa do Veículo *", key="cad_veiculo_placa").upper()
             with v2:
-                codigo_fipe = st.text_input("Código FIPE (ex: 811116-2)", key="cad_codigo_fipe")
+                codigo_fipe = st.text_input("Código FIPE", key="cad_codigo_fipe")
             with v3:
                 st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
                 if st.button("Consultar FIPE", use_container_width=True):
                     if codigo_fipe.strip():
-                        ano_m = re.search(r"(19|20)\d{2}", st.session_state.get("cad_veiculo_modelo", ""))
-                        res_f = consultar_fipe_por_codigo(codigo_fipe, ano_m.group(0) if ano_m else "")
+                        with st.spinner("Consultando tabela FIPE..."):
+                            ano_m = extrair_ano_modelo_texto(st.session_state.get("cad_veiculo_modelo", ""))
+                            res_f = consultar_fipe_por_codigo(codigo_fipe, ano_m)
                         if res_f["valor"] > 0:
                             st.session_state["cad_valor_fipe"] = res_f["valor"]
                             if not st.session_state.get("cad_veiculo_modelo") and res_f["modelo"]:
                                 st.session_state["cad_veiculo_modelo"] = res_f["modelo"]
-                            st.toast(f"Tabela FIPE localizada: {brl(res_f['valor'])}")
+                            st.toast(f"FIPE localizada ({res_f['modelo']}): {brl(res_f['valor'])}")
                             st.rerun()
                         else:
-                            st.warning("Código FIPE não localizado automaticamente. Informe o valor manualmente.")
+                            st.warning("Código FIPE não encontrado nas bases públicas. Confira o número ou informe o valor manualmente.")
                     else:
                         st.warning("Informe o Código FIPE antes de consultar.")
 
@@ -1204,10 +1424,11 @@ with tab_cadastro:
             with f2:
                 opcoes_pct = ["100%", "90%", "80%", "70%", "60%", "50%", "Outro (Digitar)"]
                 pct_atual = float(st.session_state.get("cad_percentual_fipe", 100.0))
-                idx_pct = opcoes_pct.index(f"{int(pct_atual)}%") if f"{int(pct_atual)}%" in opcoes_pct else 6
-                escolha_pct = st.selectbox("Percentual FIPE", opcoes_pct, index=idx_pct)
+                if f"cad_sel_pct_{ver}" not in st.session_state:
+                    st.session_state[f"cad_sel_pct_{ver}"] = f"{int(pct_atual)}%" if f"{int(pct_atual)}%" in opcoes_pct else "Outro (Digitar)"
+                escolha_pct = st.selectbox("Percentual FIPE", opcoes_pct, key=f"cad_sel_pct_{ver}")
                 if escolha_pct == "Outro (Digitar)":
-                    percentual_fipe = st.number_input("Percentual Personalizado (%)", min_value=1.0, max_value=150.0, value=pct_atual, step=1.0)
+                    percentual_fipe = st.number_input("Percentual Personalizado (%)", min_value=1.0, max_value=150.0, value=pct_atual, step=1.0, key=f"cad_pct_custom_{ver}")
                 else:
                     percentual_fipe = float(escolha_pct.replace("%", ""))
             with f3:
@@ -1225,10 +1446,11 @@ with tab_cadastro:
             with s1:
                 lista_segs = ["Suhai Seguradora", "Ituran Brasil", "Tokio Marine", "Porto Seguro", "Outra Seguradora"]
                 seg_atual = st.session_state.get("cad_seguradora", "Suhai Seguradora")
-                idx_seg = lista_segs.index(seg_atual) if seg_atual in lista_segs else 4
-                seg_sel = st.selectbox("Seguradora", lista_segs, index=idx_seg)
+                if f"cad_sel_seg_{ver}" not in st.session_state:
+                    st.session_state[f"cad_sel_seg_{ver}"] = seg_atual if seg_atual in lista_segs else "Outra Seguradora"
+                seg_sel = st.selectbox("Seguradora", lista_segs, key=f"cad_sel_seg_{ver}")
                 if seg_sel == "Outra Seguradora":
-                    seguradora = st.text_input("Nome da Seguradora", value="" if seg_atual in lista_segs else seg_atual)
+                    seguradora = st.text_input("Nome da Seguradora", value="" if seg_atual in lista_segs else seg_atual, key=f"cad_seg_custom_{ver}")
                     if not seguradora:
                         seguradora = "Outra Seguradora"
                 else:
@@ -1274,20 +1496,24 @@ with tab_cadastro:
                 dia_vencimento_real = st.number_input("Dia Venc.", min_value=1, max_value=31, step=1, key="cad_dia_vencimento")
 
             parcelas_pdf = st.session_state.get("cad_parcelas_pdf", [])
-            if parcelas_pdf and len(parcelas_pdf) == int(qtd_parcelas):
-                sugestao_pagas = sum(1 for p in parcelas_pdf if parse_date_safe(p["vencimento"]) < hoje)
-            else:
-                sugestao_pagas = sum(
-                    1 for i in range(int(qtd_parcelas))
-                    if add_months(vigencia_inicio, i, int(dia_vencimento_real)) < hoje
-                )
+            if f"cad_parc_pagas_{ver}" not in st.session_state:
+                if parcelas_pdf and len(parcelas_pdf) == int(qtd_parcelas):
+                    sugestao_pagas = sum(1 for p in parcelas_pdf if parse_date_safe(p["vencimento"]) < hoje)
+                else:
+                    sugestao_pagas = sum(
+                        1 for i in range(int(qtd_parcelas))
+                        if add_months(vigencia_inicio, i, int(dia_vencimento_real)) < hoje
+                    )
+                st.session_state[f"cad_parc_pagas_{ver}"] = min(int(sugestao_pagas), int(qtd_parcelas))
+            elif st.session_state[f"cad_parc_pagas_{ver}"] > int(qtd_parcelas):
+                st.session_state[f"cad_parc_pagas_{ver}"] = int(qtd_parcelas)
 
             parcelas_ja_pagas = st.number_input(
                 "Parcelas já liquidadas (contratos em andamento)",
                 min_value=0,
                 max_value=int(qtd_parcelas),
-                value=min(int(sugestao_pagas), int(qtd_parcelas)),
-                step=1
+                step=1,
+                key=f"cad_parc_pagas_{ver}"
             )
 
             st.markdown("<hr style='margin:12px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
@@ -1296,27 +1522,27 @@ with tab_cadastro:
                 "Base de cálculo da comissão",
                 ["Percentual (%)", "Valor Fixo (R$)"],
                 horizontal=True,
-                key="radio_modo_com",
+                key=f"cad_radio_com_{ver}",
                 label_visibility="collapsed"
             )
             if modo_comissao == "Percentual (%)":
-                comissao_pct = st.number_input("Percentual de Comissão (%)", min_value=0.0, max_value=100.0, value=20.0, step=1.0)
+                comissao_pct = st.number_input("Percentual de Comissão (%)", min_value=0.0, max_value=100.0, value=20.0, step=1.0, key=f"cad_com_pct_{ver}")
                 comissao_valor = round(premio_total * (comissao_pct / 100.0), 2)
                 st.caption(f"Comissão apurada: {brl(comissao_valor)}")
             else:
-                comissao_valor = st.number_input("Valor da Comissão (R$)", min_value=0.0, value=0.0, step=10.0, format="%.2f")
+                comissao_valor = st.number_input("Valor da Comissão (R$)", min_value=0.0, value=0.0, step=10.0, format="%.2f", key=f"cad_com_val_{ver}")
                 comissao_pct = round((comissao_valor / premio_total * 100.0), 2) if premio_total > 0 else 0.0
                 st.caption(f"Equivalente a {comissao_pct:.2f}% sobre o prêmio total")
 
             st.markdown("<hr style='margin:12px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
             st.markdown("<div style='font-weight:700; font-size:13px; color:#1E293B; margin-bottom:4px;'>Serviço de Rastreamento Agregado</div>", unsafe_allow_html=True)
-            inclui_rastreador = st.toggle("Incluir mensalidade de rastreamento neste contrato", value=False)
+            inclui_rastreador = st.toggle("Incluir mensalidade de rastreamento neste contrato", value=False, key=f"cad_toggle_rastr_{ver}")
             if inclui_rastreador:
                 modo_rastr = st.radio(
                     "Definição do valor mensal",
                     ["Informar Valor do Rastreador", "Informar Total Cobrado do Cliente"],
                     horizontal=True,
-                    key="radio_modo_rastr",
+                    key=f"cad_radio_rastr_{ver}",
                     label_visibility="collapsed"
                 )
                 if modo_rastr == "Informar Valor do Rastreador":
@@ -1325,7 +1551,8 @@ with tab_cadastro:
                         min_value=0.0,
                         value=50.0,
                         step=1.0,
-                        format="%.2f"
+                        format="%.2f",
+                        key=f"cad_val_rastr_{ver}"
                     )
                     valor_total_cliente = round(valor_seguro_mensal + valor_rastreador_mensal, 2)
                 else:
@@ -1334,7 +1561,8 @@ with tab_cadastro:
                         min_value=float(valor_seguro_mensal),
                         value=max(float(valor_seguro_mensal), 110.0),
                         step=1.0,
-                        format="%.2f"
+                        format="%.2f",
+                        key=f"cad_tot_cli_{ver}"
                     )
                     valor_rastreador_mensal = round(max(0.0, valor_total_cliente - valor_seguro_mensal), 2)
                     st.caption(f"Parcela referente ao rastreamento: {brl(valor_rastreador_mensal)}/mês")
@@ -1342,8 +1570,12 @@ with tab_cadastro:
                 valor_rastreador_mensal = 0.0
                 valor_total_cliente = round(valor_seguro_mensal, 2)
 
+            # Cálculo ao vivo do andamento e ganho AD já realizado
             faltam_parc = int(qtd_parcelas) - int(parcelas_ja_pagas)
             ja_recebido_cli = round(parcelas_ja_pagas * valor_total_cliente, 2)
+            ja_repassado_seg = round(parcelas_ja_pagas * valor_seguro_mensal, 2)
+            ganho_rastr_ate_hoje = round(parcelas_ja_pagas * valor_rastreador_mensal, 2)
+            ganho_ad_ate_hoje = round(ganho_rastr_ate_hoje + comissao_valor, 2)
             falta_receber_cli = round(faltam_parc * valor_total_cliente, 2)
 
             st.markdown(f"""
@@ -1352,8 +1584,9 @@ with tab_cadastro:
                 <div class="resumo-total">{brl(valor_total_cliente)} <span style="font-size:14px; font-weight:600; opacity:0.8;">/ mês</span></div>
                 <div class="resumo-grid">
                     <b>Repasse Seguradora:</b> {brl(valor_seguro_mensal)} para {seguradora} (Dia {int(dia_vencimento_real)})<br>
-                    <b>Receita Própria AD:</b> {brl(valor_rastreador_mensal)}/mês &nbsp;|&nbsp; <b>Comissão:</b> {brl(comissao_valor)} ({comissao_pct:.1f}%)<br>
-                    <b>Progresso Inicial:</b> {int(parcelas_ja_pagas):02d}/{int(qtd_parcelas):02d} liquidadas ({brl(ja_recebido_cli)}) • Restam {faltam_parc} ({brl(falta_receber_cli)})
+                    <b>Rastreador AD:</b> {brl(valor_rastreador_mensal)}/mês &nbsp;|&nbsp; <b>Comissão:</b> {brl(comissao_valor)} ({comissao_pct:.1f}%)<br>
+                    <b>Já Pago ({int(parcelas_ja_pagas):02d}/{int(qtd_parcelas):02d}):</b> Cliente {brl(ja_recebido_cli)} • Repassado {brl(ja_repassado_seg)}<br>
+                    <b>Ganho AD Apurado (Rastr. Pago + Com.):</b> {brl(ganho_ad_ate_hoje)} &nbsp;|&nbsp; <b>A Receber ({faltam_parc}x):</b> {brl(falta_receber_cli)}
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -1373,7 +1606,7 @@ with tab_cadastro:
                         "veiculo_modelo": veiculo_modelo.strip(),
                         "veiculo_placa": veiculo_placa.strip().upper(),
                         "veiculo_chassi": veiculo_chassi.strip().upper(),
-                        "codigo_fipe": codigo_fipe.strip(),
+                        "codigo_fipe": normalizar_codigo_fipe(codigo_fipe),
                         "valor_fipe": round(valor_fipe, 2),
                         "percentual_fipe": round(percentual_fipe, 2),
                         "seguradora": seguradora.strip(),
@@ -1411,26 +1644,101 @@ with tab_cadastro:
                             item_p["apolice_id"] = novo_id
                         supabase.table("seguros_parcelas").insert(cronograma).execute()
 
-                        for k in list(st.session_state.keys()):
-                            if k.startswith("cad_") or k in ["ultimo_pdf_nome", "cad_parcelas_pdf"]:
-                                del st.session_state[k]
                         limpar_cache()
-                        st.success(f"Apólice de {cliente_nome} registrada com {int(qtd_parcelas)} parcelas ({int(parcelas_ja_pagas):02d}/{int(qtd_parcelas):02d} liquidadas).")
+                        resetar_formulario_cadastro(
+                            f"Apólice de {cliente_nome.strip()} registrada com {int(qtd_parcelas)} parcelas ({int(parcelas_ja_pagas):02d}/{int(qtd_parcelas):02d} liquidadas). Formulário pronto para o próximo cadastro."
+                        )
                         st.rerun()
 
 # ==============================================================================
-# ABA 3: FINANCEIRO & REPASSES (CONTROLE MENSAL)
+# ABA 3: FINANCEIRO & REPASSES (ACUMULADO GERAL + CONCILIAÇÃO MENSAL + RENTABILIDADE)
 # ==============================================================================
 with tab_mensal:
     if df_parcelas.empty or df_apolices.empty:
         st.markdown('<div class="empty-state">Nenhuma parcela disponível. Registre uma apólice na aba Nova Apólice.</div>', unsafe_allow_html=True)
     else:
+        # Bloco 1: Posição Financeira Acumulada da Carteira (Contratos em Andamento)
+        tot_recebido_geral = float(df_parcelas[df_parcelas["cliente_pagou"]]["valor_total_cliente"].sum())
+        tot_repassado_geral = float(df_parcelas[df_parcelas["repasse_seguradora_pago"]]["valor_seguro_real"].sum())
+        tot_rastr_recebido = float(df_parcelas[df_parcelas["cliente_pagou"]]["valor_rastreador"].sum())
+        tot_com_gerada = float(df_apolices["comissao_valor"].sum())
+        tot_com_recebida = float(df_apolices[df_apolices["comissao_recebida"]]["comissao_valor"].sum())
+        ganho_ad_acumulado_geral = round(tot_rastr_recebido + tot_com_gerada, 2)
+
+        st.markdown("""
+        <div class="sec-header sec-header-crimson" style="margin-top:0;">
+            <div>
+                <div class="sec-title">Posição Financeira Acumulada (Todos os Contratos)</div>
+                <div class="sec-sub">Consolidado de parcelas já pagas, repasses liquidados e ganho total da AD Rastreamento</div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        ga1, ga2, ga3, ga4 = st.columns(4)
+        with ga1:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-purple">
+                <div class="kpi-label">Já Recebido de Clientes</div>
+                <div class="kpi-value kpi-value-purple">{brl(tot_recebido_geral)}</div>
+                <div class="kpi-meta">Soma de todas as parcelas pagas</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with ga2:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-amber">
+                <div class="kpi-label">Já Repassado Seguradoras</div>
+                <div class="kpi-value kpi-value-amber">{brl(tot_repassado_geral)}</div>
+                <div class="kpi-meta">Boletos de seguro liquidados</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with ga3:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-crimson">
+                <div class="kpi-label">Rastreador AD Recebido</div>
+                <div class="kpi-value kpi-value-crimson">{brl(tot_rastr_recebido)}</div>
+                <div class="kpi-meta">Receita própria já recebida</div>
+            </div>
+            """, unsafe_allow_html=True)
+        with ga4:
+            st.markdown(f"""
+            <div class="kpi-card kpi-accent-emerald">
+                <div class="kpi-label">Ganho Total AD Apurado</div>
+                <div class="kpi-value kpi-value-emerald">{brl(ganho_ad_acumulado_geral)}</div>
+                <div class="kpi-meta">Rastr. pago + Comissões ({brl(tot_com_recebida)} rec.)</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+
+        # Bloco 2: Tabela Executiva de Rentabilidade por Cliente
+        with st.expander("Abrir Demonstrativo de Ganho Acumulado por Cliente (Com e Sem Rastreador)"):
+            linhas_rent = []
+            for _, ap_r in df_apolices.iterrows():
+                rs = calcular_resumo_apolice(ap_r, df_parcelas)
+                linhas_rent.append({
+                    "Cliente": ap_r["cliente_nome"],
+                    "Placa": ap_r["veiculo_placa"],
+                    "Seguradora": ap_r["seguradora"],
+                    "Modalidade": "Com Rastreador" if ap_r["inclui_rastreador"] else "Somente Seguro",
+                    "Pagas": f"{rs['qtd_pagas']:02d}/{rs['tot_parc']:02d}",
+                    "Recebido Cliente": brl(rs["recebido_cliente"]),
+                    "Repassado Seguradora": brl(rs["repassado_seg"]),
+                    "Rastreador Recebido": brl(rs["rastreador_recebido"]),
+                    "Comissão AD": brl(rs["comissao_val"]),
+                    "Ganho Total AD": brl(rs["ganho_ad_acumulado"]),
+                    "Saldo a Receber": brl(rs["falta_receber"])
+                })
+            st.dataframe(pd.DataFrame(linhas_rent), use_container_width=True, hide_index=True)
+
+        st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+
+        # Bloco 3: Conciliação Mensal Individual
         with st.container(border=True):
             st.markdown("""
             <div class="sec-header">
                 <div>
-                    <div class="sec-title">Gestão Mensal de Recebimentos e Repasses</div>
-                    <div class="sec-sub">Conciliação individual entre cobrança do segurado e liquidação junto à seguradora</div>
+                    <div class="sec-title">Conciliação Mensal de Recebimentos e Repasses</div>
+                    <div class="sec-sub">Baixa mensal de parcelas com visualização do saldo acumulado e ganho AD de cada segurado</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -1477,7 +1785,7 @@ with tab_mensal:
         with km1:
             st.markdown(f"""
             <div class="kpi-card kpi-accent-purple">
-                <div class="kpi-label">Previsto de Clientes</div>
+                <div class="kpi-label">Previsto ({meses_nomes[mes_sel]})</div>
                 <div class="kpi-value kpi-value-purple">{brl(df_m["valor_total_cliente"].sum())}</div>
                 <div class="kpi-meta">{meses_nomes[mes_sel]} / {ano_sel}</div>
             </div>
@@ -1485,9 +1793,9 @@ with tab_mensal:
         with km2:
             st.markdown(f"""
             <div class="kpi-card kpi-accent-emerald">
-                <div class="kpi-label">Recebido de Clientes</div>
+                <div class="kpi-label">Recebido no Mês</div>
                 <div class="kpi-value kpi-value-emerald">{brl(df_m[df_m["cliente_pagou"]]["valor_total_cliente"].sum())}</div>
-                <div class="kpi-meta">Entradas confirmadas</div>
+                <div class="kpi-meta">Entradas confirmadas no mês</div>
             </div>
             """, unsafe_allow_html=True)
         with km3:
@@ -1495,15 +1803,15 @@ with tab_mensal:
             <div class="kpi-card kpi-accent-amber">
                 <div class="kpi-label">Repasses Pendentes</div>
                 <div class="kpi-value kpi-value-amber">{brl(df_m[~df_m["repasse_seguradora_pago"]]["valor_seguro_real"].sum())}</div>
-                <div class="kpi-meta">A transferir às seguradoras</div>
+                <div class="kpi-meta">A transferir no mês</div>
             </div>
             """, unsafe_allow_html=True)
         with km4:
             st.markdown(f"""
             <div class="kpi-card kpi-accent-crimson">
-                <div class="kpi-label">Receita Recorrente AD</div>
+                <div class="kpi-label">Rastreador no Mês</div>
                 <div class="kpi-value kpi-value-crimson">{brl(df_m["valor_rastreador"].sum())}</div>
-                <div class="kpi-meta">Serviço próprio no mês</div>
+                <div class="kpi-meta">Receita própria no mês</div>
             </div>
             """, unsafe_allow_html=True)
 
@@ -1517,6 +1825,9 @@ with tab_mensal:
                 diff = (dt_v - hoje).days
                 iniciais = iniciais_cliente(r["cliente_nome"])
                 tag_p = f'<span class="pill pill-parcela">Parcela {int(r["numero_parcela"]):02d}/{int(r["total_parcelas"]):02d}</span>'
+
+                ap_ref = df_apolices[df_apolices["id"] == r["apolice_id"]].iloc[0]
+                res_cli = calcular_resumo_apolice(ap_ref, df_parcelas)
 
                 if r["repasse_seguradora_pago"]:
                     tag_dt = '<span class="pill pill-success">Repasse Liquidado</span>'
@@ -1542,11 +1853,12 @@ with tab_mensal:
 
                     col_cli, col_rep = st.columns(2)
                     with col_cli:
+                        det_cob = f"Seguro: {brl(r['valor_seguro_real'])} + Rastreador AD: {brl(r['valor_rastreador'])}" if ap_ref["inclui_rastreador"] else f"Seguro: {brl(r['valor_seguro_real'])} (Sem Rastreador)"
                         st.markdown(f"""
                         <div class="box-cobranca">
                             <div style="font-size:11px; font-weight:800; color:#4C1D95; text-transform:uppercase; letter-spacing:0.5px;">Recebimento do Segurado</div>
                             <div style="font-family:'Montserrat',sans-serif; font-size:21px; font-weight:800; color:#0F172A; margin:3px 0;">{brl(r['valor_total_cliente'])}</div>
-                            <div style="font-size:12px; color:#64748B;">Seguro: {brl(r['valor_seguro_real'])} + Rastreador AD: {brl(r['valor_rastreador'])}</div>
+                            <div style="font-size:12px; color:#64748B;">{det_cob}</div>
                         </div>
                         """, unsafe_allow_html=True)
                         if r["cliente_pagou"]:
@@ -1591,6 +1903,18 @@ with tab_mensal:
                                 }).eq("id", r["id"]).execute()
                                 limpar_cache()
                                 st.rerun()
+
+                    # Faixa acumulada do contrato em andamento (com ou sem rastreador)
+                    txt_ganho_det = f"Rastr. {brl(res_cli['rastreador_recebido'])} + Com. {brl(res_cli['comissao_val'])}" if ap_ref["inclui_rastreador"] else f"Comissão {brl(res_cli['comissao_val'])}"
+                    st.markdown(f"""
+                    <div class="strip-acumulado">
+                        <div><div class="strip-item-label">Andamento</div><div class="strip-item-val">{res_cli['qtd_pagas']:02d}/{res_cli['tot_parc']:02d} pagas</div></div>
+                        <div><div class="strip-item-label">Já Recebido do Cliente</div><div class="strip-item-val" style="color:#4C1D95;">{brl(res_cli['recebido_cliente'])}</div></div>
+                        <div><div class="strip-item-label">Já Repassado Seguradora</div><div class="strip-item-val">{brl(res_cli['repassado_seg'])}</div></div>
+                        <div><div class="strip-item-label">Ganho AD ({txt_ganho_det})</div><div class="strip-item-val" style="color:#047857;">{brl(res_cli['ganho_ad_acumulado'])}</div></div>
+                        <div><div class="strip-item-label">Saldo Restante</div><div class="strip-item-val" style="color:#B45309;">{brl(res_cli['falta_receber'])}</div></div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
 # ==============================================================================
 # ABA 4: COMISSÕES
@@ -1703,6 +2027,7 @@ with tab_carteira:
         if ficha_id and ficha_id in df_apolices["id"].values:
             ap_sel = df_apolices[df_apolices["id"] == ficha_id].iloc[0]
             parc_sel = df_parcelas[df_parcelas["apolice_id"] == ficha_id].sort_values("numero_parcela") if not df_parcelas.empty else pd.DataFrame()
+            res_ficha = calcular_resumo_apolice(ap_sel, df_parcelas)
 
             with st.container(border=True):
                 h_esq, h_dir = st.columns([4.2, 1.0])
@@ -1741,10 +2066,20 @@ with tab_carteira:
                         f"**Comissão AD:** {brl(ap_sel['comissao_valor'])} ({float(ap_sel['comissao_pct'] or 0):.1f}%)"
                     )
 
+                st.markdown(f"""
+                <div class="strip-acumulado" style="margin-bottom:12px;">
+                    <div><div class="strip-item-label">Parcelas Pagas</div><div class="strip-item-val">{res_ficha['qtd_pagas']:02d}/{res_ficha['tot_parc']:02d}</div></div>
+                    <div><div class="strip-item-label">Já Recebido Cliente</div><div class="strip-item-val" style="color:#4C1D95;">{brl(res_ficha['recebido_cliente'])}</div></div>
+                    <div><div class="strip-item-label">Já Repassado Seguradora</div><div class="strip-item-val">{brl(res_ficha['repassado_seg'])}</div></div>
+                    <div><div class="strip-item-label">Rastreador Recebido</div><div class="strip-item-val" style="color:#BE123C;">{brl(res_ficha['rastreador_recebido'])}</div></div>
+                    <div><div class="strip-item-label">Ganho Total AD (Rastr. + Com.)</div><div class="strip-item-val" style="color:#047857;">{brl(res_ficha['ganho_ad_acumulado'])}</div></div>
+                </div>
+                """, unsafe_allow_html=True)
+
                 if not parc_sel.empty:
                     pagas_cnt = int(parc_sel["repasse_seguradora_pago"].sum())
                     tot_cnt = len(parc_sel)
-                    st.markdown(f"<div style='margin:10px 0 6px 0; font-weight:700; color:#4C1D95;'>Cronograma de Parcelas ({pagas_cnt:02d}/{tot_cnt:02d} repassadas)</div>", unsafe_allow_html=True)
+                    st.markdown(f"<div style='margin:6px 0; font-weight:700; color:#4C1D95;'>Cronograma de Parcelas ({pagas_cnt:02d}/{tot_cnt:02d} repassadas)</div>", unsafe_allow_html=True)
                     df_show_p = parc_sel[["numero_parcela", "data_vencimento", "valor_seguro_real", "valor_rastreador", "valor_total_cliente", "cliente_pagou", "repasse_seguradora_pago"]].copy()
                     df_show_p.columns = ["Parcela", "Vencimento", "Seguro Real", "Rastreador AD", "Total Cliente", "Cliente Pagou", "Repasse Seguradora"]
                     st.dataframe(df_show_p, use_container_width=True, hide_index=True)
@@ -1883,13 +2218,7 @@ with tab_carteira:
                 else:
                     tag_vig = '<span class="pill pill-success">Ativa</span>'
 
-                if not df_parcelas.empty:
-                    p_ap = df_parcelas[df_parcelas["apolice_id"] == ap["id"]]
-                    p_pagas = int(p_ap["repasse_seguradora_pago"].sum())
-                    p_tot = len(p_ap)
-                else:
-                    p_pagas, p_tot = 0, int(ap["qtd_parcelas"] or 12)
-
+                res_c = calcular_resumo_apolice(ap, df_parcelas)
                 iniciais = iniciais_cliente(ap["cliente_nome"])
                 c_a, c_b, c_c, c_d, c_e = st.columns([2.8, 2.0, 1.8, 2.0, 1.3])
                 with c_a:
@@ -1897,7 +2226,7 @@ with tab_carteira:
                     <div class="client-row-head">
                         <div class="avatar-initials">{iniciais}</div>
                         <div>
-                            <div class="client-name">{ap['cliente_nome']} &nbsp;<span class="pill pill-parcela">{p_pagas:02d}/{p_tot:02d}</span></div>
+                            <div class="client-name">{ap['cliente_nome']} &nbsp;<span class="pill pill-parcela">{res_c['qtd_pagas']:02d}/{res_c['tot_parc']:02d}</span></div>
                             <div class="client-meta">{ap['veiculo_modelo'] or 'Veículo'} • Placa <b>{ap['veiculo_placa']}</b></div>
                         </div>
                     </div>
@@ -1917,7 +2246,7 @@ with tab_carteira:
                     )
                 with c_d:
                     st.markdown(
-                        f"{tag_vig}<div class='client-meta' style='margin-top:4px;'>Fim: {dt_fim.strftime('%d/%m/%Y')} • Com: {brl(ap['comissao_valor'])}</div>",
+                        f"{tag_vig}<div class='client-meta' style='margin-top:4px;'>Fim: {dt_fim.strftime('%d/%m/%Y')} • Ganho AD: <b>{brl(res_c['ganho_ad_acumulado'])}</b></div>",
                         unsafe_allow_html=True
                     )
                 with c_e:
@@ -2010,7 +2339,6 @@ with tab_backup:
             """, unsafe_allow_html=True)
             if st.button("Sincronizar Memória com Supabase", use_container_width=True):
                 limpar_cache()
-                consultar_fipe_por_codigo.clear()
                 st.success("Memória temporária atualizada com sucesso.")
                 st.rerun()
 
