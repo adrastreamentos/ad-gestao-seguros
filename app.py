@@ -1620,7 +1620,6 @@ def modal_cliente_completo(ap_id):
     ap_inicial = df_apolices[df_apolices["id"] == ap_id].iloc[0]
     cpf_dig = limpar_cpf(ap_inicial.get("cliente_cpf"))
 
-    # Alternador de múltiplos veículos vinculados ao mesmo CPF (sem fechar o modal)
     ap_id_ativo = ap_id
     if cpf_dig:
         mesmo_cpf = df_apolices[df_apolices["cliente_cpf"].apply(limpar_cpf) == cpf_dig]
@@ -2177,7 +2176,7 @@ tab_painel, tab_cadastro, tab_mensal, tab_renovacoes, tab_carteira, tab_backup =
 ])
 
 # ==============================================================================
-# ABA 1: PAINEL EXECUTIVO (5 CARTÕES INTERATIVOS INCLUINDO ITURAN)
+# ABA 1: PAINEL EXECUTIVO (5 CARTÕES + AGENDA SOMENTE DO MÊS ATUAL)
 # ==============================================================================
 with tab_painel:
     mes_atual = hoje.month
@@ -2360,11 +2359,11 @@ with tab_painel:
     with st.container(border=True):
         hd_esq, hd_dir = st.columns([3.0, 1.5])
         with hd_esq:
-            st.markdown("""
+            st.markdown(f"""
             <div class="sec-header">
                 <div>
-                    <div class="sec-title">Agenda de Vencimentos por Cliente (Boletos AD)</div>
-                    <div class="sec-sub">Apenas contratos com boleto na AD — vencidos, hoje ou faltando até 2 dias piscam em vermelho</div>
+                    <div class="sec-title">Agenda de Vencimentos do Mês ({hoje.strftime('%m/%Y')})</div>
+                    <div class="sec-sub">Exibe somente boletos AD vencidos e os que vencem neste mês — parcelas dos próximos meses só aparecem quando o mês virar</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -2372,7 +2371,11 @@ with tab_painel:
             busca_ag = st.text_input("Filtrar cliente ou placa", key="busca_agenda_painel", label_visibility="collapsed", placeholder="Pesquisar cliente ou placa...").strip().lower()
 
         if not df_parcelas_ad.empty and not df_apolices.empty:
-            df_pend = df_parcelas_ad[~df_parcelas_ad["repasse_seguradora_pago"]].merge(
+            ultimo_dia_mes_atual = date(hoje.year, hoje.month, calendar.monthrange(hoje.year, hoje.month)[1])
+            df_pend = df_parcelas_ad[
+                (~df_parcelas_ad["repasse_seguradora_pago"]) &
+                (df_parcelas_ad["dt_venc"].dt.date <= ultimo_dia_mes_atual)
+            ].merge(
                 df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")
             ).sort_values("data_vencimento")
 
@@ -2384,7 +2387,7 @@ with tab_painel:
                 ]
 
             if df_pend.empty:
-                st.markdown('<div class="empty-state">Nenhum vencimento de boleto AD pendente encontrado.</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="empty-state">Todos os boletos AD de {hoje.strftime("%m/%Y")} estão quitados. Os vencimentos do próximo mês aparecerão automaticamente na virada do mês.</div>', unsafe_allow_html=True)
             else:
                 ordem_apolices = df_pend.groupby("apolice_id", sort=False)["data_vencimento"].min().sort_values().index.tolist()
 
@@ -2395,12 +2398,13 @@ with tab_painel:
                     st_lbl = status_vencimento_texto(dt_v, False)
                     urg = eh_parcela_urgente(dt_v, False)
                     prefixo_key = "cli_card_urg_" if urg else "cli_card_ok_"
+                    extra_atraso = f" ({len(grupo)} em aberto até {hoje.strftime('%m/%Y')})" if len(grupo) > 1 else ""
 
                     col_card, col_btn = st.columns([4.6, 1.4], vertical_alignment="center")
                     with col_card:
                         label_card = (
                             f"**{prox['cliente_nome']}**   `{prox['veiculo_placa']}`   •   {prox['seguradora']}\n"
-                            f"*Parcela {int(prox['numero_parcela']):02d}/{int(prox['total_parcelas']):02d} ({len(grupo)} em aberto)  •  {st_lbl}  •  Total: {brl(prox['valor_total_cliente'])}  •  Clique para abrir*"
+                            f"*Parcela {int(prox['numero_parcela']):02d}/{int(prox['total_parcelas']):02d}{extra_atraso}  •  {st_lbl}  •  Total: {brl(prox['valor_total_cliente'])}  •  Clique para abrir*"
                         )
                         if st.button(label_card, key=f"{prefixo_key}{ap_id}", use_container_width=True):
                             modal_cliente_completo(ap_id)
@@ -2415,7 +2419,7 @@ with tab_painel:
                             limpar_cache()
                             st.rerun()
         else:
-            st.markdown('<div class="empty-state">Nenhum vencimento de boleto AD pendente registrado.</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="empty-state">Nenhum vencimento de boleto AD pendente para {hoje.strftime("%m/%Y")}.</div>', unsafe_allow_html=True)
 
 # === FIM DA PARTE 2 ===
 # ==============================================================================
@@ -2572,6 +2576,12 @@ with tab_cadastro:
             st.session_state["parcelas_pdf_atual"] = extraido["parcelas_extraidas"]
             st.session_state["aviso_pdf_atual"] = extraido.get("aviso_parcelas", "")
 
+            # Sempre zera os campos de rastreador ao importar um novo PDF
+            st.session_state[f"cad_toggle_rastr_{ver}"] = False
+            st.session_state.pop(f"cad_tot_cli_{ver}", None)
+            st.session_state.pop(f"cad_val_rastr_{ver}", None)
+            st.session_state.pop(f"cad_prev_modo_rastr_{ver}", None)
+
             if extraido.get("franquia_tem") and extraido.get("franquia_valor", 0) > 0:
                 st.session_state[f"cad_franquia_modo_{ver}"] = "Informar Valor (R$)"
                 st.session_state[f"cad_franquia_val_{ver}"] = extraido["franquia_valor"]
@@ -2621,7 +2631,6 @@ with tab_cadastro:
             </div>
             """, unsafe_allow_html=True)
 
-            # Seguradora no topo da ficha para adaptar o formulário automaticamente (Ituran vs Suhai/Outras)
             s1, s2 = st.columns(2)
             with s1:
                 seg_atual = st.session_state.get(f"cad_seguradora_{ver}", "Suhai Seguradora")
@@ -2907,6 +2916,10 @@ with tab_cadastro:
                 st.markdown("<div style='font-weight:700; font-size:13px; color:#1E293B; margin-bottom:4px;'>Serviço de Rastreamento AD</div>", unsafe_allow_html=True)
                 inclui_rastreador = st.toggle("Incluir rastreador AD neste contrato (boleto vem para a AD)", value=False, key=f"cad_toggle_rastr_{ver}")
 
+                k_tot_cli = f"cad_tot_cli_{ver}"
+                k_val_rastr = f"cad_val_rastr_{ver}"
+                k_prev_modo = f"cad_prev_modo_rastr_{ver}"
+
                 if inclui_rastreador:
                     modo_rastr = st.radio(
                         "Definição do valor mensal",
@@ -2915,36 +2928,55 @@ with tab_cadastro:
                         key=f"cad_radio_rastr_{ver}",
                         label_visibility="collapsed"
                     )
+                    # Garante campo sempre zerado (0,00) ao alternar modo ou ativar pela primeira vez
+                    if st.session_state.get(k_prev_modo) != modo_rastr:
+                        st.session_state[k_prev_modo] = modo_rastr
+                        st.session_state[k_tot_cli] = 0.0
+                        st.session_state[k_val_rastr] = 0.0
+
                     if modo_rastr == "Informar Valor Total do Boleto":
                         tipo_cobranca = "rastreador_total_boleto"
-                        sug_boleto = soma_brl(valor_seguro_mensal, 50.0) if valor_seguro_mensal > 0 else 110.0
+                        if k_tot_cli not in st.session_state:
+                            st.session_state[k_tot_cli] = 0.0
                         valor_total_cliente = st.number_input(
                             "Valor Total do Boleto do Cliente (R$)",
                             min_value=0.0,
-                            value=sug_boleto,
                             step=0.01,
                             format="%.2f",
-                            key=f"cad_tot_cli_{ver}"
+                            key=k_tot_cli
                         )
-                        if to_dec(valor_total_cliente) < to_dec(valor_seguro_mensal):
-                            st.warning(f"O valor do boleto ({brl(valor_total_cliente)}) está menor que a parcela da seguradora ({brl(valor_seguro_mensal)}).")
-                        valor_rastreador_mensal = sub_brl(valor_total_cliente, valor_seguro_mensal, nao_negativo=True)
-                        valor_informado_calc = valor_total_cliente
-                        st.caption(f"Descontando a seguradora ({brl(valor_seguro_mensal)}), a receita do rastreador AD fica em {brl(valor_rastreador_mensal)}/mês.")
+                        valor_informado_calc = float(to_dec(valor_total_cliente))
+                        if valor_informado_calc == 0.0:
+                            valor_rastreador_mensal = 0.0
+                            st.caption("Digite acima o valor total do boleto cobrado do cliente para calcular a parte do rastreador AD.")
+                        else:
+                            if to_dec(valor_total_cliente) < to_dec(valor_seguro_mensal):
+                                st.warning(f"O valor do boleto ({brl(valor_total_cliente)}) está menor que a parcela da seguradora ({brl(valor_seguro_mensal)}).")
+                            valor_rastreador_mensal = sub_brl(valor_total_cliente, valor_seguro_mensal, nao_negativo=True)
+                            st.caption(f"Descontando a seguradora ({brl(valor_seguro_mensal)}), a receita do rastreador AD fica em {brl(valor_rastreador_mensal)}/mês.")
                     else:
                         tipo_cobranca = "rastreador_fixo"
+                        if k_val_rastr not in st.session_state:
+                            st.session_state[k_val_rastr] = 0.0
                         valor_rastreador_mensal = st.number_input(
                             "Mensalidade Fixa do Rastreador AD (R$)",
                             min_value=0.0,
-                            value=50.0,
                             step=0.01,
                             format="%.2f",
-                            key=f"cad_val_rastr_{ver}"
+                            key=k_val_rastr
                         )
-                        valor_total_cliente = soma_brl(valor_seguro_mensal, valor_rastreador_mensal)
-                        valor_informado_calc = valor_rastreador_mensal
-                        st.caption(f"Somando seguro ({brl(valor_seguro_mensal)}) + rastreador ({brl(valor_rastreador_mensal)}), o total fica em {brl(valor_total_cliente)}/mês.")
+                        valor_informado_calc = float(to_dec(valor_rastreador_mensal))
+                        if valor_informado_calc == 0.0:
+                            valor_total_cliente = 0.0
+                            st.caption("Digite acima a mensalidade do rastreador AD para calcular o valor total do boleto.")
+                        else:
+                            valor_total_cliente = soma_brl(valor_seguro_mensal, valor_rastreador_mensal)
+                            st.caption(f"Somando seguro ({brl(valor_seguro_mensal)}) + rastreador ({brl(valor_rastreador_mensal)}), o total fica em {brl(valor_total_cliente)}/mês.")
                 else:
+                    # Ao desligar o rastreador, limpa os valores salvos para voltar sempre em R$ 0,00
+                    st.session_state.pop(k_tot_cli, None)
+                    st.session_state.pop(k_val_rastr, None)
+                    st.session_state.pop(k_prev_modo, None)
                     tipo_cobranca = "so_seguro_controle"
                     valor_rastreador_mensal = 0.0
                     valor_total_cliente = float(to_dec(valor_seguro_mensal))
@@ -3002,7 +3034,7 @@ with tab_cadastro:
                     v_rastr_f = float(to_dec(row_p["valor_rastreador"])) if inclui_rastreador else 0.0
                     v_tot_f = float(to_dec(row_p["valor_total_cliente"])) if inclui_rastreador else v_seg_f
 
-                    if inclui_rastreador and soma_brl(v_seg_f, v_rastr_f) != v_tot_f:
+                    if inclui_rastreador and valor_informado_calc > 0 and soma_brl(v_seg_f, v_rastr_f) != v_tot_f:
                         if tipo_cobranca == "rastreador_total_boleto":
                             v_rastr_f = sub_brl(v_tot_f, v_seg_f, nao_negativo=True)
                             if to_dec(v_tot_f) < to_dec(v_seg_f):
@@ -3035,18 +3067,30 @@ with tab_cadastro:
                 nome_seg_exib = seguradora if seguradora else "Seguradora"
 
                 if inclui_rastreador:
-                    st.markdown(f"""
-                    <div class="resumo-executivo">
-                        <div class="resumo-kicker">Boleto AD + Rastreador • Mensalidade Consolidada</div>
-                        <div class="resumo-total">{brl(valor_total_cliente)} <span style="font-size:14px; font-weight:600; opacity:0.8;">/ mês</span></div>
-                        <div class="resumo-grid">
-                            <b>Repasse Líquido:</b> {brl(valor_seguro_mensal)} para {nome_seg_exib} (Dia {int(dia_vencimento_real)} • Soma: {brl(soma_seg_contrato)})<br>
-                            <b>Rastreador AD:</b> {brl(valor_rastreador_mensal)}/mês &nbsp;|&nbsp; <b>Franquia:</b> {franquia_str}<br>
-                            <b>Já Pago ({len(pagas_fin):02d}/{len(cronograma_final):02d}):</b> Cliente {brl(ja_recebido_cli)} • Repassado {brl(ja_repassado_seg)}<br>
-                            <b>Receita AD Recebida:</b> {brl(ganho_rastr_ate_hoje)} &nbsp;|&nbsp; <b>Restante ({len(abertas_fin)}x):</b> {brl(falta_receber_cli)}
+                    if valor_informado_calc <= 0:
+                        st.markdown(f"""
+                        <div class="resumo-executivo">
+                            <div class="resumo-kicker">Boleto AD + Rastreador • Aguardando Valor</div>
+                            <div class="resumo-total">R$ 0,00 <span style="font-size:14px; font-weight:600; opacity:0.8;">/ mês</span></div>
+                            <div class="resumo-grid">
+                                <b>Informe acima</b> o valor total do boleto ou a mensalidade do rastreador AD para calcular o resumo.<br>
+                                <b>Parcela Seguro ({nome_seg_exib}):</b> {brl(valor_seguro_mensal)} &nbsp;|&nbsp; <b>Franquia:</b> {franquia_str}
+                            </div>
                         </div>
-                    </div>
-                    """, unsafe_allow_html=True)
+                        """, unsafe_allow_html=True)
+                    else:
+                        st.markdown(f"""
+                        <div class="resumo-executivo">
+                            <div class="resumo-kicker">Boleto AD + Rastreador • Mensalidade Consolidada</div>
+                            <div class="resumo-total">{brl(valor_total_cliente)} <span style="font-size:14px; font-weight:600; opacity:0.8;">/ mês</span></div>
+                            <div class="resumo-grid">
+                                <b>Repasse Líquido:</b> {brl(valor_seguro_mensal)} para {nome_seg_exib} (Dia {int(dia_vencimento_real)} • Soma: {brl(soma_seg_contrato)})<br>
+                                <b>Rastreador AD:</b> {brl(valor_rastreador_mensal)}/mês &nbsp;|&nbsp; <b>Franquia:</b> {franquia_str}<br>
+                                <b>Já Pago ({len(pagas_fin):02d}/{len(cronograma_final):02d}):</b> Cliente {brl(ja_recebido_cli)} • Repassado {brl(ja_repassado_seg)}<br>
+                                <b>Receita AD Recebida:</b> {brl(ganho_rastr_ate_hoje)} &nbsp;|&nbsp; <b>Restante ({len(abertas_fin)}x):</b> {brl(falta_receber_cli)}
+                            </div>
+                        </div>
+                        """, unsafe_allow_html=True)
                 else:
                     st.markdown(f"""
                     <div class="resumo-executivo">
@@ -3067,6 +3111,10 @@ with tab_cadastro:
                         st.error("Digite o nome da nova seguradora antes de salvar.")
                     elif soma_seg_contrato <= 0:
                         st.error("Informe o valor da Parcela do Seguro maior que R$ 0,00.")
+                    elif inclui_rastreador and valor_informado_calc <= 0:
+                        st.error("Você ativou o rastreador AD: informe o Valor Total do Boleto ou a Mensalidade do Rastreador maior que R$ 0,00.")
+                    elif inclui_rastreador and tipo_cobranca == "rastreador_total_boleto" and to_dec(valor_total_cliente) < to_dec(valor_seguro_mensal):
+                        st.error(f"O Valor Total do Boleto ({brl(valor_total_cliente)}) não pode ser menor que a parcela da seguradora ({brl(valor_seguro_mensal)}).")
                     else:
                         payload_ap = {
                             "cliente_nome": cliente_nome.strip(),
@@ -3588,7 +3636,7 @@ with tab_backup:
             <div class="sec-header">
                 <div>
                     <div class="sec-title">Exportação Completa (Excel)</div>
-                    <div class="sec-sub">Gera cópia integral de apólices, franquias, parcelas e comissões Ituran</div>
+                    <div class="sec-sub">Baixa uma cópia de segurança (.xlsx) no seu computador — não altera nem apaga dados no sistema</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
@@ -3617,14 +3665,14 @@ with tab_backup:
             st.markdown("""
             <div class="sec-header sec-header-crimson">
                 <div>
-                    <div class="sec-title">Sincronização e Cache</div>
-                    <div class="sec-sub">Atualiza memória da sessão e recarrega dados diretamente do banco</div>
+                    <div class="sec-title">Atualizar Dados da Tela (Cache)</div>
+                    <div class="sec-sub">Apenas recarrega os dados mais recentes do Supabase na tela — nunca apaga registros salvos</div>
                 </div>
             </div>
             """, unsafe_allow_html=True)
-            if st.button("Sincronizar Memória com Supabase", use_container_width=True):
+            if st.button("Recarregar Dados do Supabase", use_container_width=True):
                 limpar_cache()
-                st.success("Memória temporária atualizada com sucesso.")
+                st.success("Tela sincronizada com os dados mais recentes do Supabase.")
                 st.rerun()
 
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
@@ -3634,7 +3682,7 @@ with tab_backup:
         <div class="sec-header">
             <div>
                 <div class="sec-title">Higienização de Contratos Encerrados</div>
-                <div class="sec-sub">Remove somente apólices encerradas há mais de 12 meses preservando a carteira ativa</div>
+                <div class="sec-sub">Única ação que remove dados: exclui somente apólices vencidas há mais de 12 meses (baixe o Excel antes)</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
