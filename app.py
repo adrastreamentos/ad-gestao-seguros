@@ -2710,8 +2710,7 @@ with tab_painel:
                                 limpar_cache()
                                 st.rerun()
 
-# === FIM DA PARTE 2 ===
-# ==============================================================================
+# === FIM DA PARTE 2 ===# ==============================================================================
 # ABA 2: NOVA APÓLICE (PDF + FRANQUIA N/A + ITURAN COMISSÃO + MULTI-VEÍCULOS)
 # ==============================================================================
 with tab_cadastro:
@@ -2721,7 +2720,6 @@ with tab_cadastro:
         msg_ok = st.session_state.pop("cad_flash_ok")
         st.success(msg_ok)
 
-    # Botão rápido após salvar para lançar 2º, 3º ou 4º veículo no mesmo CPF
     ult_cli = st.session_state.get("ultimo_cli_para_mais_veiculo")
     if ult_cli:
         col_mc_txt, col_mc_btn = st.columns([3.6, 1.8], vertical_alignment="center")
@@ -2864,7 +2862,6 @@ with tab_cadastro:
             st.session_state["parcelas_pdf_atual"] = extraido["parcelas_extraidas"]
             st.session_state["aviso_pdf_atual"] = extraido.get("aviso_parcelas", "")
 
-            # Sempre zera os campos de rastreador ao importar um novo PDF
             st.session_state[f"cad_toggle_rastr_{ver}"] = False
             st.session_state.pop(f"cad_tot_cli_{ver}", None)
             st.session_state.pop(f"cad_val_rastr_{ver}", None)
@@ -3054,9 +3051,6 @@ with tab_cadastro:
                 vigencia_fim = st.date_input("Término da Vigência", key=f"cad_vigencia_fim_{ver}")
 
     with col_dir:
-        # ======================================================================
-        # MODO ITURAN BRASIL (APENAS VALOR DO SEGURO E COMISSÃO — SEM BOLETO AD)
-        # ======================================================================
         if is_ituran_cad:
             with st.container(border=True):
                 st.markdown("""
@@ -3149,10 +3143,6 @@ with tab_cadastro:
                                 }
                             )
                             st.rerun()
-
-        # ======================================================================
-        # MODO SUHAI E OUTRAS SEGURADORAS (COM RASTREADOR AD OU SOMENTE SEGURO)
-        # ======================================================================
         else:
             with st.container(border=True):
                 st.markdown("""
@@ -3624,9 +3614,221 @@ with tab_mensal:
                                 st.rerun()
 
 # ==============================================================================
-# ABA 4: RENOVAÇÕES PRÓXIMAS (TODAS AS SEGURADORAS — VIGÊNCIA 12 MESES)
+# AUXILIARES & ABA 4: RENOVAÇÕES PRÓXIMAS (SOMENTE VENCIDAS E PRÓXIMOS 30 DIAS — CLICÁVEIS)
 # ==============================================================================
+def _executar_renovacao_12m(ap):
+    dt_fim = parse_date_safe(ap["vigencia_fim"])
+    is_it = eh_ituran(ap["seguradora"])
+    nova_vig_ini = dt_fim
+    nova_vig_fim = dt_fim + timedelta(days=365)
+    nova_ap = {
+        "cliente_nome": ap["cliente_nome"],
+        "cliente_cpf": ap["cliente_cpf"],
+        "cliente_telefone": ap["cliente_telefone"],
+        "cliente_endereco": ap["cliente_endereco"],
+        "veiculo_modelo": ap["veiculo_modelo"],
+        "veiculo_placa": ap["veiculo_placa"],
+        "veiculo_chassi": ap["veiculo_chassi"],
+        "codigo_fipe": ap["codigo_fipe"],
+        "valor_fipe": float(to_dec(ap["valor_fipe"])),
+        "percentual_fipe": float(to_dec(ap["percentual_fipe"] or 100)),
+        "seguradora": ap["seguradora"],
+        "numero_apolice": f"REN-{ap['numero_apolice'] or ''}",
+        "numero_proposta": "",
+        "cobertura_tipo": ap["cobertura_tipo"],
+        "vigencia_inicio": nova_vig_ini.isoformat(),
+        "vigencia_fim": nova_vig_fim.isoformat(),
+        "premio_liquido": float(to_dec(ap["premio_liquido"])),
+        "premio_total": float(to_dec(ap["premio_total"])),
+        "qtd_parcelas": 0 if is_it else int(ap["qtd_parcelas"] or 12),
+        "valor_seguro_mensal": 0.0 if is_it else float(to_dec(ap["valor_seguro_mensal"])),
+        "inclui_rastreador": False if is_it else bool(ap["inclui_rastreador"]),
+        "valor_rastreador_mensal": 0.0 if is_it else float(to_dec(ap["valor_rastreador_mensal"])),
+        "valor_total_cliente": 0.0 if is_it else float(to_dec(ap["valor_total_cliente"])),
+        "dia_vencimento_real": int(ap["dia_vencimento_real"] or 15),
+        "comissao_pct": float(to_dec(ap.get("comissao_pct"))) if is_it else 0.0,
+        "comissao_valor": float(to_dec(ap.get("comissao_valor"))) if is_it else 0.0,
+        "comissao_recebida": False,
+        "status_contrato": "Ativo"
+    }
+    r_new = supabase.table("seguros_apolices").insert(nova_ap).execute()
+    if r_new.data:
+        cid = r_new.data[0]["id"]
+        if not is_it:
+            tp_cob = "rastreador_total_boleto" if bool(ap["inclui_rastreador"]) else "so_seguro_controle"
+            cron = gerar_cronograma_parcelas(
+                vigencia_inicio=nova_vig_ini,
+                qtd_parcelas=int(ap["qtd_parcelas"] or 12),
+                dia_vencimento=int(ap["dia_vencimento_real"] or 15),
+                valor_seguro=float(to_dec(ap["valor_seguro_mensal"])),
+                tipo_cobranca=tp_cob,
+                valor_informado=float(to_dec(ap["valor_total_cliente"])) if bool(ap["inclui_rastreador"]) else 0.0,
+                parcelas_extraidas=None,
+                parcelas_pagas_manual=0
+            )
+            for cp in cron:
+                cp["apolice_id"] = cid
+            supabase.table("seguros_parcelas").insert(cron).execute()
+        supabase.table("seguros_apolices").update({"status_contrato": "Renovada"}).eq("id", ap["id"]).execute()
+        limpar_cache()
+        return True
+    return False
+
+@st.dialog("Renovações — Clientes do Período", width="large")
+def modal_renovacoes_grupo(tipo_grupo: str):
+    if df_apolices.empty:
+        st.info("Nenhuma apólice registrada.")
+        return
+
+    df_at = df_apolices[df_apolices["status_contrato"].fillna("Ativo") != "Renovada"].copy()
+    df_at["dias_para_fim"] = df_at["vigencia_fim"].apply(lambda d: (parse_date_safe(d) - hoje).days)
+
+    if tipo_grupo == "vencidas":
+        st.subheader("Vigências Vencidas — Renovação Imediata")
+        st.caption("Clientes cuja vigência anual do seguro já encerrou")
+        df_sub = df_at[df_at["dias_para_fim"] < 0].sort_values("dias_para_fim")
+        msg_vazio = "Nenhuma apólice com vigência vencida no momento."
+    else:
+        st.subheader("Vigências Vencendo em 30 Dias")
+        st.caption("Clientes com vencimento da apólice entre hoje e os próximos 30 dias")
+        df_sub = df_at[(df_at["dias_para_fim"] >= 0) & (df_at["dias_para_fim"] <= 30)].sort_values("dias_para_fim")
+        msg_vazio = "Nenhuma apólice vencendo nos próximos 30 dias."
+
+    if df_sub.empty:
+        st.success(msg_vazio)
+        return
+
+    for _, ap in df_sub.iterrows():
+        dt_fim = parse_date_safe(ap["vigencia_fim"])
+        dias = int(ap["dias_para_fim"])
+        if dias < 0:
+            pill = f'<span class="pill pill-danger">Vencida há {abs(dias)}d ({dt_fim.strftime("%d/%m/%Y")})</span>'
+        elif dias == 0:
+            pill = f'<span class="pill pill-danger">VENCE HOJE ({dt_fim.strftime("%d/%m/%Y")})</span>'
+        else:
+            pill = f'<span class="pill pill-warn">Vence em {dias} dia(s) ({dt_fim.strftime("%d/%m/%Y")})</span>'
+
+        is_it = eh_ituran(ap["seguradora"])
+        _, franq_r = parse_cobertura_franquia(ap)
+        val_txt = f"Seguro: {brl(ap['premio_total'])} (Comissão {float(to_dec(ap.get('comissao_pct'))):.1f}%)" if is_it else f"Mensalidade: {brl(ap['valor_total_cliente'])}"
+
+        c1, c2, c3 = st.columns([3.2, 2.2, 1.5], vertical_alignment="center")
+        with c1:
+            st.markdown(
+                f"**{ap['cliente_nome']}** &nbsp; `{ap['veiculo_placa']}` • {ap['seguradora']}<br>"
+                f"<small>{ap['veiculo_modelo'] or 'Veículo'} • Tel: **{ap['cliente_telefone'] or 'N/I'}** • Franquia: {franq_r}</small>",
+                unsafe_allow_html=True
+            )
+        with c2:
+            st.markdown(f"{pill}<br><small>{val_txt}</small>", unsafe_allow_html=True)
+        with c3:
+            if st.button("Renovar +12m", key=f"mrg_ren_{tipo_grupo}_{ap['id']}", type="primary", use_container_width=True):
+                if _executar_renovacao_12m(ap):
+                    st.rerun()
+        st.markdown("<hr style='margin:6px 0; border:none; border-top:1px solid #E2E8F0;'>", unsafe_allow_html=True)
+
 with tab_renovacoes:
+    st.markdown("""
+    <style>
+        .st-key-ren_kpi_vencidas button,
+        .st-key-ren_kpi_vencidas_urg button,
+        .st-key-ren_kpi_30d button,
+        .st-key-ren_kpi_30d_urg button {
+            width: 100% !important;
+            min-height: 122px !important;
+            padding: 18px 22px !important;
+            border-radius: 16px !important;
+            background: linear-gradient(145deg, #FFFFFF 0%, #F4F7FC 65%, #E8EEF8 100%) !important;
+            border: 1px solid #C8D4E6 !important;
+            box-shadow: 0 6px 20px rgba(11, 18, 36, 0.08), inset 0 1px 0 #FFFFFF !important;
+            text-align: left !important;
+            display: flex !important;
+            align-items: flex-start !important;
+            justify-content: flex-start !important;
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease !important;
+            cursor: pointer !important;
+        }
+        .st-key-ren_kpi_vencidas button { border-top: 4px solid #E5092B !important; }
+        .st-key-ren_kpi_30d button      { border-top: 4px solid #F59E0B !important; }
+
+        .st-key-ren_kpi_vencidas_urg button {
+            background: linear-gradient(145deg, #FFF5F6 0%, #FFE0E5 100%) !important;
+            border: 2px solid #E5092B !important;
+            border-top: 5px solid #B90420 !important;
+            animation: pulseRedBorder 2.0s infinite !important;
+        }
+        .st-key-ren_kpi_30d_urg button {
+            background: linear-gradient(145deg, #FFFDF5 0%, #FEF3C7 100%) !important;
+            border: 2px solid #F59E0B !important;
+            border-top: 5px solid #D97706 !important;
+            animation: pulseAmberBorder 2.4s infinite !important;
+        }
+
+        .st-key-ren_kpi_vencidas button:hover,
+        .st-key-ren_kpi_vencidas_urg button:hover {
+            transform: translateY(-4px) scale(1.01) !important;
+            background: linear-gradient(145deg, #FFFFFF 0%, #FFE0E5 100%) !important;
+            border-color: #E5092B !important;
+            box-shadow: 0 14px 30px rgba(229, 9, 43, 0.28) !important;
+        }
+        .st-key-ren_kpi_30d button:hover,
+        .st-key-ren_kpi_30d_urg button:hover {
+            transform: translateY(-4px) scale(1.01) !important;
+            background: linear-gradient(145deg, #FFFFFF 0%, #FEF3C7 100%) !important;
+            border-color: #F59E0B !important;
+            box-shadow: 0 14px 30px rgba(245, 158, 11, 0.28) !important;
+        }
+
+        .st-key-ren_kpi_vencidas button p,
+        .st-key-ren_kpi_vencidas_urg button p,
+        .st-key-ren_kpi_30d button p,
+        .st-key-ren_kpi_30d_urg button p {
+            white-space: pre-line !important;
+            text-align: left !important;
+            width: 100% !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            font-size: 11.5px !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.7px !important;
+            color: #475569 !important;
+            line-height: 1.4 !important;
+            margin: 0 !important;
+        }
+        .st-key-ren_kpi_vencidas_urg button p { color: #9B061E !important; }
+        .st-key-ren_kpi_30d_urg button p      { color: #92400E !important; }
+
+        .st-key-ren_kpi_vencidas button p strong,
+        .st-key-ren_kpi_vencidas_urg button p strong,
+        .st-key-ren_kpi_30d button p strong,
+        .st-key-ren_kpi_30d_urg button p strong {
+            display: block !important;
+            font-family: 'Montserrat', sans-serif !important;
+            font-size: 26px !important;
+            font-weight: 800 !important;
+            letter-spacing: -0.5px !important;
+            margin: 8px 0 6px 0 !important;
+            line-height: 1.1 !important;
+        }
+        .st-key-ren_kpi_vencidas button p strong,
+        .st-key-ren_kpi_vencidas_urg button p strong { color: #D90429 !important; }
+        .st-key-ren_kpi_30d button p strong,
+        .st-key-ren_kpi_30d_urg button p strong      { color: #B45309 !important; }
+
+        .st-key-ren_kpi_vencidas button p em,
+        .st-key-ren_kpi_vencidas_urg button p em,
+        .st-key-ren_kpi_30d button p em,
+        .st-key-ren_kpi_30d_urg button p em {
+            display: block !important;
+            font-style: normal !important;
+            font-size: 11.5px !important;
+            font-weight: 700 !important;
+            color: #64748B !important;
+        }
+        .st-key-ren_kpi_vencidas_urg button p em { color: #B90420 !important; }
+        .st-key-ren_kpi_30d_urg button p em      { color: #B45309 !important; }
+    </style>
+    """, unsafe_allow_html=True)
+
     if df_apolices.empty:
         st.markdown('<div class="empty-state">Nenhuma apólice registrada até o momento.</div>', unsafe_allow_html=True)
     else:
@@ -3635,33 +3837,37 @@ with tab_renovacoes:
 
         qtd_vencidas_ren = int((df_ativas_ren["dias_para_fim"] < 0).sum())
         qtd_30d_ren = int(((df_ativas_ren["dias_para_fim"] >= 0) & (df_ativas_ren["dias_para_fim"] <= 30)).sum())
-        qtd_60d_ren = int(((df_ativas_ren["dias_para_fim"] > 30) & (df_ativas_ren["dias_para_fim"] <= 60)).sum())
 
-        rr1, rr2, rr3 = st.columns(3)
+        opcoes_janela_ren = [
+            "Vencidas e Próximos 30 dias",
+            "Somente Vigências Vencidas",
+            "Somente Vencendo em 30 dias",
+            "Todas ordenadas por vencimento"
+        ]
+        if st.session_state.get("sel_janela_ren") not in opcoes_janela_ren:
+            st.session_state["sel_janela_ren"] = "Vencidas e Próximos 30 dias"
+
+        rr1, rr2 = st.columns(2)
         with rr1:
-            st.markdown(f"""
-            <div class="kpi-card kpi-accent-crimson">
-                <div class="kpi-label">Vigências Vencidas</div>
-                <div class="kpi-value kpi-value-crimson">{qtd_vencidas_ren}</div>
-                <div class="kpi-meta">Renovação imediata necessária</div>
-            </div>
-            """, unsafe_allow_html=True)
+            key_v = "ren_kpi_vencidas_urg" if qtd_vencidas_ren > 0 else "ren_kpi_vencidas"
+            sub_v = "Clique para ver os clientes vencidos" if qtd_vencidas_ren > 0 else "Nenhuma vigência vencida — clique para conferir"
+            if st.button(
+                f"VIGÊNCIAS VENCIDAS\n**{qtd_vencidas_ren} cliente(s)**\n*{sub_v}*",
+                key=key_v,
+                use_container_width=True
+            ):
+                st.session_state["sel_janela_ren"] = "Somente Vigências Vencidas"
+                modal_renovacoes_grupo("vencidas")
         with rr2:
-            st.markdown(f"""
-            <div class="kpi-card kpi-accent-amber">
-                <div class="kpi-label">Vencendo em 30 Dias</div>
-                <div class="kpi-value kpi-value-amber">{qtd_30d_ren}</div>
-                <div class="kpi-meta">Iniciar cotação de renovação</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with rr3:
-            st.markdown(f"""
-            <div class="kpi-card kpi-accent-purple">
-                <div class="kpi-label">Vencendo em 31 a 60 Dias</div>
-                <div class="kpi-value kpi-value-purple">{qtd_60d_ren}</div>
-                <div class="kpi-meta">Acompanhamento programado</div>
-            </div>
-            """, unsafe_allow_html=True)
+            key_30 = "ren_kpi_30d_urg" if qtd_30d_ren > 0 else "ren_kpi_30d"
+            sub_30 = "Clique para ver quem vence nos próximos 30 dias" if qtd_30d_ren > 0 else "Nenhuma vencendo em 30 dias — clique para conferir"
+            if st.button(
+                f"VENCENDO EM 30 DIAS\n**{qtd_30d_ren} cliente(s)**\n*{sub_30}*",
+                key=key_30,
+                use_container_width=True
+            ):
+                st.session_state["sel_janela_ren"] = "Somente Vencendo em 30 dias"
+                modal_renovacoes_grupo("30d")
 
         st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
@@ -3672,14 +3878,14 @@ with tab_renovacoes:
                 <div class="sec-header sec-header-amber">
                     <div>
                         <div class="sec-title">Controle de Renovação de Apólices (12 Meses)</div>
-                        <div class="sec-sub">Vigências encerradas ou próximas do término em todas as seguradoras</div>
+                        <div class="sec-sub">Clique nos cartões acima ou no cliente abaixo para abrir a ficha completa e renovar</div>
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
             with rh_dir:
                 janela_ren = st.selectbox(
-                    "Janela de vencimento",
-                    ["Vencidas e Próximos 30 dias", "Próximos 60 dias", "Todas ordenadas por vencimento"],
+                    "Filtro de renovações",
+                    opcoes_janela_ren,
                     key="sel_janela_ren",
                     label_visibility="collapsed"
                 )
@@ -3687,11 +3893,13 @@ with tab_renovacoes:
             df_ren_show = df_ativas_ren.sort_values("dias_para_fim")
             if janela_ren == "Vencidas e Próximos 30 dias":
                 df_ren_show = df_ren_show[df_ren_show["dias_para_fim"] <= 30]
-            elif janela_ren == "Próximos 60 dias":
-                df_ren_show = df_ren_show[df_ren_show["dias_para_fim"] <= 60]
+            elif janela_ren == "Somente Vigências Vencidas":
+                df_ren_show = df_ren_show[df_ren_show["dias_para_fim"] < 0]
+            elif janela_ren == "Somente Vencendo em 30 dias":
+                df_ren_show = df_ren_show[(df_ren_show["dias_para_fim"] >= 0) & (df_ren_show["dias_para_fim"] <= 30)]
 
             if df_ren_show.empty:
-                st.markdown('<div class="empty-state">Nenhuma apólice com vigência próxima do vencimento para o período selecionado.</div>', unsafe_allow_html=True)
+                st.markdown('<div class="empty-state">Nenhuma apólice encontrada para este filtro de renovação.</div>', unsafe_allow_html=True)
             else:
                 for _, ap in df_ren_show.iterrows():
                     dt_fim = parse_date_safe(ap["vigencia_fim"])
@@ -3716,58 +3924,7 @@ with tab_renovacoes:
                             modal_cliente_completo(ap["id"])
                     with col_rb:
                         if st.button("Renovar +12m", key=f"tab_ren_ok_{ap['id']}", type="primary", use_container_width=True):
-                            nova_vig_ini = dt_fim
-                            nova_vig_fim = dt_fim + timedelta(days=365)
-                            nova_ap = {
-                                "cliente_nome": ap["cliente_nome"],
-                                "cliente_cpf": ap["cliente_cpf"],
-                                "cliente_telefone": ap["cliente_telefone"],
-                                "cliente_endereco": ap["cliente_endereco"],
-                                "veiculo_modelo": ap["veiculo_modelo"],
-                                "veiculo_placa": ap["veiculo_placa"],
-                                "veiculo_chassi": ap["veiculo_chassi"],
-                                "codigo_fipe": ap["codigo_fipe"],
-                                "valor_fipe": float(to_dec(ap["valor_fipe"])),
-                                "percentual_fipe": float(to_dec(ap["percentual_fipe"] or 100)),
-                                "seguradora": ap["seguradora"],
-                                "numero_apolice": f"REN-{ap['numero_apolice'] or ''}",
-                                "numero_proposta": "",
-                                "cobertura_tipo": ap["cobertura_tipo"],
-                                "vigencia_inicio": nova_vig_ini.isoformat(),
-                                "vigencia_fim": nova_vig_fim.isoformat(),
-                                "premio_liquido": float(to_dec(ap["premio_liquido"])),
-                                "premio_total": float(to_dec(ap["premio_total"])),
-                                "qtd_parcelas": 0 if is_it else int(ap["qtd_parcelas"] or 12),
-                                "valor_seguro_mensal": 0.0 if is_it else float(to_dec(ap["valor_seguro_mensal"])),
-                                "inclui_rastreador": False if is_it else bool(ap["inclui_rastreador"]),
-                                "valor_rastreador_mensal": 0.0 if is_it else float(to_dec(ap["valor_rastreador_mensal"])),
-                                "valor_total_cliente": 0.0 if is_it else float(to_dec(ap["valor_total_cliente"])),
-                                "dia_vencimento_real": int(ap["dia_vencimento_real"] or 15),
-                                "comissao_pct": float(to_dec(ap.get("comissao_pct"))) if is_it else 0.0,
-                                "comissao_valor": float(to_dec(ap.get("comissao_valor"))) if is_it else 0.0,
-                                "comissao_recebida": False,
-                                "status_contrato": "Ativo"
-                            }
-                            r_new = supabase.table("seguros_apolices").insert(nova_ap).execute()
-                            if r_new.data:
-                                cid = r_new.data[0]["id"]
-                                if not is_it:
-                                    tp_cob = "rastreador_total_boleto" if bool(ap["inclui_rastreador"]) else "so_seguro_controle"
-                                    cron = gerar_cronograma_parcelas(
-                                        vigencia_inicio=nova_vig_ini,
-                                        qtd_parcelas=int(ap["qtd_parcelas"] or 12),
-                                        dia_vencimento=int(ap["dia_vencimento_real"] or 15),
-                                        valor_seguro=float(to_dec(ap["valor_seguro_mensal"])),
-                                        tipo_cobranca=tp_cob,
-                                        valor_informado=float(to_dec(ap["valor_total_cliente"])) if bool(ap["inclui_rastreador"]) else 0.0,
-                                        parcelas_extraidas=None,
-                                        parcelas_pagas_manual=0
-                                    )
-                                    for cp in cron:
-                                        cp["apolice_id"] = cid
-                                    supabase.table("seguros_parcelas").insert(cron).execute()
-                                supabase.table("seguros_apolices").update({"status_contrato": "Renovada"}).eq("id", ap["id"]).execute()
-                                limpar_cache()
+                            if _executar_renovacao_12m(ap):
                                 st.success(f"Apólice de {ap['cliente_nome']} renovada por mais 12 meses.")
                                 st.rerun()
 
@@ -3985,6 +4142,15 @@ with tab_backup:
                 st.success(f"{len(ids_old)} contrato(s) antigo(s) removido(s) com segurança.")
                 st.rerun()
 
+# ==============================================================================
+# RODAPÉ CORPORATIVO
+# ==============================================================================
+st.markdown("""
+<div class="ad-footer">
+    <span>O caminho é seu, a responsabilidade é nossa • @ad.rastreamentos • (84) 99930-5771 • 0800 150 0209</span>
+    <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
+</div>
+""", unsafe_allow_html=True)
 # ==============================================================================
 # RODAPÉ CORPORATIVO
 # ==============================================================================
