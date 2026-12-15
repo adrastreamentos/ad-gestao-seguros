@@ -4152,12 +4152,4 @@ st.markdown("""
     <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
 </div>
 """, unsafe_allow_html=True)
-# ==============================================================================
-# RODAPÉ CORPORATIVO
-# ==============================================================================
-st.markdown("""
-<div class="ad-footer">
-    <span>O caminho é seu, a responsabilidade é nossa</span>
-    <span>AD Rastreamento Veicular LTDA • São Gonçalo do Amarante, RN</span>
-</div>
-""", unsafe_allow_html=True)
+
