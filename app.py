@@ -1572,7 +1572,7 @@ if tem_urgencia_parcela and not st.session_state.get("toast_alerta_exibido"):
 # ==============================================================================
 # JANELAS SOBREPOSTAS (@st.dialog) — INCLUINDO CONFIRMAÇÃO DE RENOVAÇÃO
 # ==============================================================================
-@st.dialog("Renovação de Apólice — Confirmar Próximo Passo", width="large")
+@st.dialog("Renovação de Apólice — Confirmar", width="medium")
 def modal_confirmar_renovacao(ap_id):
     if df_apolices.empty or ap_id not in df_apolices["id"].values:
         st.warning("Apólice não localizada.")
@@ -1580,100 +1580,45 @@ def modal_confirmar_renovacao(ap_id):
 
     ap = df_apolices[df_apolices["id"] == ap_id].iloc[0]
     dt_fim = parse_date_safe(ap["vigencia_fim"])
-    nova_vig_ini = dt_fim
-    nova_vig_fim = dt_fim + timedelta(days=365)
-    is_it = eh_ituran(ap["seguradora"])
-    e_boleto_ad = (not is_it) and bool(ap["inclui_rastreador"])
-    qtd_p = int(ap["qtd_parcelas"] or 12)
-    dia_v = int(ap["dia_vencimento_real"] or 15)
     dias_rest = (dt_fim - hoje).days
 
-    if dias_rest < 0:
-        status_vig = f"Vigência atual encerrada em {dt_fim.strftime('%d/%m/%Y')}"
-    elif dias_rest == 0:
-        status_vig = f"Vigência atual vence hoje ({dt_fim.strftime('%d/%m/%Y')})"
-    else:
-        status_vig = f"Vigência atual termina em {dt_fim.strftime('%d/%m/%Y')} ({dias_rest} dia(s))"
-
     st.markdown(
-        f"**Cliente: {ap['cliente_nome']} • Placa: `{ap['veiculo_placa']}`**  \n"
-        f"{ap['veiculo_modelo'] or 'Veículo'} • {ap['seguradora']} • {status_vig}"
+        f"**Cliente:** {ap['cliente_nome']}  \n"
+        f"**Veículo:** {ap['veiculo_modelo'] or 'Veículo'} • Placa `{ap['veiculo_placa']}` • {ap['seguradora']}"
     )
 
-    st.markdown("""
-    <div class="ren-alert-box">
-        <b>Atenção:</b> Antes de renovar, confirme se houve alteração de valores, data de vencimento, seguradora ou se o contrato veio de outro corretor.
-    </div>
-    """, unsafe_allow_html=True)
-
-    if is_it:
-        resumo_val_html = (
-            f"<li><b>Modalidade:</b> Parceria Ituran (Comissão {float(to_dec(ap.get('comissao_pct'))):.2f}%)</li>"
-            f"<li><b>Seguro:</b> {brl(ap['premio_total'])} • <b>Comissão AD:</b> {brl(ap.get('comissao_valor'))} (A Receber)</li>"
+    if dias_rest > 0:
+        st.warning(
+            f"**Contrato ainda vigente** (vence em **{dt_fim.strftime('%d/%m/%Y')}**, faltam {dias_rest} dia(s)). "
+            "Deseja encerrar este contrato e cadastrar uma nova apólice?"
         )
-    elif e_boleto_ad:
-        resumo_val_html = (
-            f"<li><b>Parcelas:</b> Novo ciclo de {qtd_p} meses (01/{qtd_p:02d} a {qtd_p:02d}/{qtd_p:02d})</li>"
-            f"<li><b>Valores:</b> Seguro {brl(ap['valor_seguro_mensal'])} + Rastreador AD {brl(ap['valor_rastreador_mensal'])} (<b>Total {brl(ap['valor_total_cliente'])}/mês</b>)</li>"
-            f"<li><b>Vencimento:</b> Todo dia {dia_v:02d}</li>"
+    elif dias_rest == 0:
+        st.warning(
+            f"**Contrato vence hoje** ({dt_fim.strftime('%d/%m/%Y')}). "
+            "Deseja encerrar este contrato e cadastrar uma nova apólice?"
         )
     else:
-        resumo_val_html = (
-            f"<li><b>Parcelas:</b> Novo ciclo de {qtd_p} meses (01/{qtd_p:02d} a {qtd_p:02d}/{qtd_p:02d})</li>"
-            f"<li><b>Modalidade:</b> Somente Seguro (Controle) — {brl(ap['valor_seguro_mensal'])}/mês</li>"
-            f"<li><b>Vencimento:</b> Todo dia {dia_v:02d}</li>"
+        st.error(
+            f"**Contrato vencido** em **{dt_fim.strftime('%d/%m/%Y')}** (há {abs(dias_rest)} dia(s)). "
+            "Deseja encerrar este contrato e cadastrar uma nova apólice?"
         )
 
-    col_op1, col_op2 = st.columns(2)
+    st.caption(
+        "Ao confirmar, esta apólice antiga será marcada como **Renovada / Concluída** (preservando todo o histórico pago) "
+        "e os dados do cliente já ficarão prontos na aba **Nova Apólice** para você subir o PDF novo."
+    )
 
-    with col_op1:
-        st.markdown(f"""
-        <div class="ren-opt-box ren-opt-box-purple">
-            <div><span class="ren-opt-badge-purple">OPÇÃO 1</span><div class="ren-opt-title">Renovar nos Mesmos Termos</div></div>
-            <div class="ren-opt-desc">Gera um novo ciclo automático de 12 meses mantendo as mesmas condições do contrato atual.</div>
-            <ul class="ren-opt-list">
-                <li><b>Nova Vigência:</b> {nova_vig_ini.strftime('%d/%m/%Y')} a {nova_vig_fim.strftime('%d/%m/%Y')}</li>
-                {resumo_val_html}
-                <li><b>Seguradora:</b> Mantém {ap['seguradora']}</li>
-            </ul>
-        </div>
-        """, unsafe_allow_html=True)
-        if st.button("Confirmar Renovação Direta (+12m)", key=f"btn_conf_ren_op1_{ap_id}", type="primary", use_container_width=True):
-            if _executar_renovacao_12m(ap):
-                st.session_state["ren_flash_ok"] = (
-                    f"Apólice de {ap['cliente_nome']} ({ap['veiculo_placa']}) renovada por +12 meses! "
-                    f"O ciclo anterior foi arquivado como Renovada / Concluída e o novo ciclo iniciou em 01/{qtd_p:02d}."
-                )
-                st.rerun()
-
-    with col_op2:
-        st.markdown("""
-        <div class="ren-opt-box ren-opt-box-blue">
-            <div><span class="ren-opt-badge-blue">OPÇÃO 2</span><div class="ren-opt-title">Substituir por Nova Apólice</div></div>
-            <div class="ren-opt-desc">Para quando o cliente renovou com novos valores, nova data, outra seguradora ou veio de outro corretor.</div>
-            <ul class="ren-opt-list">
-                <li>Encerra o ciclo antigo como <b>Renovada / Concluída</b></li>
-                <li>Preserva <b>100% do histórico</b> de pagamentos anteriores</li>
-                <li>Pré-carrega o cliente na aba <b>Nova Apólice</b></li>
-                <li>Inicia nova contagem do zero (<b>01/12 a 12/12</b>)</li>
-                <li>Permite subir novo PDF ou alterar seguradora/valores</li>
-            </ul>
-        </div>
-        """, unsafe_allow_html=True)
-        if st.button("+ Encerrar e Abrir Cadastro de Nova Apólice", key=f"btn_conf_ren_op2_{ap_id}", use_container_width=True):
+    c_sim, c_nao = st.columns([2.4, 1.0])
+    with c_sim:
+        if st.button("Sim, encerrar e adicionar nova apólice", key=f"btn_conf_ren_op2_{ap_id}", type="primary", use_container_width=True):
             _encerrar_para_nova_apolice(ap)
             st.session_state["ren_flash_ok"] = (
-                f"Apólice antiga de {ap['cliente_nome']} ({ap['veiculo_placa']}) encerrada como Renovada / Concluída. "
-                f"Abra a aba 'Nova Apólice' — os dados pessoais já estão preenchidos para você subir o novo PDF."
+                f"Contrato de {ap['cliente_nome']} ({ap['veiculo_placa']}) marcado como Renovada / Concluída. "
+                "Vá na aba 'Nova Apólice' — os dados do cliente já estão preenchidos para você subir o novo PDF."
             )
             st.rerun()
-
-    st.markdown("<hr style='margin:12px 0 10px 0; border:none; border-top:1px solid #DCE2EE;'>", unsafe_allow_html=True)
-    f_note, f_cancel = st.columns([3.8, 1.2], vertical_alignment="center")
-    with f_note:
-        st.caption("Nota: O histórico de parcelas já pagas do ciclo anterior é mantido integralmente no sistema.")
-    with f_cancel:
-        if st.button("Cancelar / Voltar", key=f"btn_conf_ren_cancel_{ap_id}", use_container_width=True):
+    with c_nao:
+        if st.button("Cancelar", key=f"btn_conf_ren_cancel_{ap_id}", use_container_width=True):
             st.rerun()
 
 @st.dialog("Central de Alertas Urgentes — Boletos AD", width="large")
