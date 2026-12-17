@@ -2291,7 +2291,8 @@ def modal_cliente_completo(ap_id):
                     st.markdown("<hr style='margin:6px 0; border:none; border-top:1px solid #DCE2EE;'>", unsafe_allow_html=True)
 
     with mtab_corrigir:
-        st.caption("Ajuste qualquer data, centavo exato da seguradora, rastreador AD ou total do boleto diretamente nesta tabela.")
+        st.caption("Aqui aparecem todas as parcelas (em aberto e já quitadas). Corrija datas, valores ou marque/desmarque Quitada diretamente na tabela e clique em Salvar.")
+        parc_ver = int(st.session_state.get(f"parc_ver_{ap_id_ativo}", 0))
         if not parc_sel.empty:
             df_edit_base = pd.DataFrame({
                 "id": parc_sel["id"].tolist(),
@@ -2316,7 +2317,7 @@ def modal_cliente_completo(ap_id):
 
             df_editado = st.data_editor(
                 df_edit_base,
-                key=f"editor_parc_{ap_id_ativo}",
+                key=f"editor_parc_{ap_id_ativo}_{parc_ver}",
                 use_container_width=True,
                 hide_index=True,
                 column_config={
@@ -2357,6 +2358,7 @@ def modal_cliente_completo(ap_id):
                         "data_repasse_seguradora": dt_iso if pago else None,
                     }).eq("id", row_e["id"]).execute()
 
+                st.session_state[f"parc_ver_{ap_id_ativo}"] = parc_ver + 1
                 limpar_cache()
                 st.success("Parcelas atualizadas com valores exatos.")
                 st.rerun()
@@ -2365,16 +2367,16 @@ def modal_cliente_completo(ap_id):
             prox_num = (int(parc_sel["numero_parcela"].max()) + 1) if not parc_sel.empty else 1
             ad1, ad2, ad3, ad4 = st.columns(4)
             with ad1:
-                add_num = st.number_input("Nº Parcela", min_value=1, max_value=36, value=prox_num, step=1, key=f"add_n_{ap_id_ativo}")
+                add_num = st.number_input("Nº Parcela", min_value=1, max_value=36, value=prox_num, step=1, key=f"add_n_{ap_id_ativo}_{parc_ver}")
             with ad2:
-                add_dt = st.date_input("Data Vencimento", value=hoje, key=f"add_dt_{ap_id_ativo}")
+                add_dt = st.date_input("Data Vencimento", value=hoje, key=f"add_dt_{ap_id_ativo}_{parc_ver}")
             with ad3:
-                add_seg = st.number_input("Seguro (R$)", min_value=0.0, value=float(to_dec(ap_sel["valor_seguro_mensal"])), step=0.01, format="%.2f", key=f"add_seg_{ap_id_ativo}")
+                add_seg = st.number_input("Seguro (R$)", min_value=0.0, value=float(to_dec(ap_sel["valor_seguro_mensal"])), step=0.01, format="%.2f", key=f"add_seg_{ap_id_ativo}_{parc_ver}")
             with ad4:
-                add_tot = st.number_input("Total Boleto (R$)", min_value=0.0, value=float(to_dec(ap_sel["valor_total_cliente"])), step=0.01, format="%.2f", key=f"add_tot_{ap_id_ativo}")
+                add_tot = st.number_input("Total Boleto (R$)", min_value=0.0, value=float(to_dec(ap_sel["valor_total_cliente"])), step=0.01, format="%.2f", key=f"add_tot_{ap_id_ativo}_{parc_ver}")
             add_rastr_calc = sub_brl(add_tot, add_seg, nao_negativo=True)
-            add_paga = st.checkbox(f"Marcar como já quitada (Rastreador AD: {brl(add_rastr_calc)})", value=False, key=f"add_pg_{ap_id_ativo}")
-            if st.button("Inserir Parcela no Cronograma", key=f"btn_add_p_{ap_id_ativo}", use_container_width=True):
+            add_paga = st.checkbox(f"Marcar como já quitada (Rastreador AD: {brl(add_rastr_calc)})", value=False, key=f"add_pg_{ap_id_ativo}_{parc_ver}")
+            if st.button("Inserir Parcela no Cronograma", key=f"btn_add_p_{ap_id_ativo}_{parc_ver}", use_container_width=True):
                 novo_tot_p = len(parc_sel) + 1
                 dt_ins = add_dt.isoformat()
                 supabase.table("seguros_parcelas").insert({
@@ -2392,8 +2394,57 @@ def modal_cliente_completo(ap_id):
                 }).execute()
                 supabase.table("seguros_parcelas").update({"total_parcelas": novo_tot_p}).eq("apolice_id", ap_id_ativo).execute()
                 supabase.table("seguros_apolices").update({"qtd_parcelas": novo_tot_p}).eq("id", ap_id_ativo).execute()
+                st.session_state[f"parc_ver_{ap_id_ativo}"] = parc_ver + 1
                 limpar_cache()
                 st.rerun()
+
+        if not parc_sel.empty:
+            with st.expander("Excluir Parcela do Cronograma"):
+                st.caption("Use esta opção se alguma mensalidade foi lançada a mais ou duplicada por engano.")
+                opcoes_del_p = {}
+                for _, p_del in parc_sel.iterrows():
+                    dt_d = parse_date_safe(p_del["data_vencimento"]).strftime("%d/%m/%Y")
+                    st_d = "Quitada" if bool(p_del["cliente_pagou"]) else "Em Aberto"
+                    opcoes_del_p[p_del["id"]] = (
+                        f"Parc. {int(p_del['numero_parcela']):02d}/{int(p_del['total_parcelas']):02d} • "
+                        f"Venc. {dt_d} • Seguro {brl(p_del['valor_seguro_real'])} | "
+                        f"Rastr. {brl(p_del['valor_rastreador'])} | Total {brl(p_del['valor_total_cliente'])} ({st_d})"
+                    )
+                id_parc_del = st.selectbox(
+                    "Selecione a parcela para excluir",
+                    list(opcoes_del_p.keys()),
+                    format_func=lambda pid: opcoes_del_p[pid],
+                    key=f"sel_del_p_{ap_id_ativo}_{parc_ver}"
+                )
+                renumerar_auto = st.checkbox(
+                    "Renumerar automaticamente as parcelas restantes (01, 02, 03...)",
+                    value=True,
+                    key=f"chk_renum_p_{ap_id_ativo}_{parc_ver}"
+                )
+                conf_del_p = st.checkbox(
+                    "Confirmo que desejo excluir permanentemente a parcela selecionada",
+                    value=False,
+                    key=f"chk_del_p_{ap_id_ativo}_{parc_ver}"
+                )
+                if st.button(
+                    "Excluir Parcela Selecionada",
+                    disabled=not conf_del_p,
+                    key=f"btn_del_p_{ap_id_ativo}_{parc_ver}",
+                    type="primary",
+                    use_container_width=True
+                ):
+                    supabase.table("seguros_parcelas").delete().eq("id", id_parc_del).execute()
+                    restantes = parc_sel[parc_sel["id"] != id_parc_del].sort_values(["data_vencimento", "numero_parcela"])
+                    novo_tot_p = len(restantes)
+                    for idx_r, (_, row_r) in enumerate(restantes.iterrows(), start=1):
+                        upd_r = {"total_parcelas": novo_tot_p}
+                        if renumerar_auto:
+                            upd_r["numero_parcela"] = idx_r
+                        supabase.table("seguros_parcelas").update(upd_r).eq("id", row_r["id"]).execute()
+                    supabase.table("seguros_apolices").update({"qtd_parcelas": novo_tot_p}).eq("id", ap_id_ativo).execute()
+                    st.session_state[f"parc_ver_{ap_id_ativo}"] = parc_ver + 1
+                    limpar_cache()
+                    st.rerun()
 
     with mtab_dados:
         d1, d2, d3 = st.columns(3)
