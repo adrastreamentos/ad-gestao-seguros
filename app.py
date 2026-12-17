@@ -1667,14 +1667,16 @@ def modal_alertas_urgentes():
 
 @st.dialog("Detalhamento — Faturamento Mensal (Boletos AD)", width="large")
 def modal_faturamento_mensal():
-    st.caption(f"Cobranças com boleto na AD Rastreamento previstas para {hoje.strftime('%m/%Y')}")
+    mes_m = int(st.session_state.get("agenda_mes", hoje.month))
+    ano_m = int(st.session_state.get("agenda_ano", hoje.year))
+    st.caption(f"Cobranças com boleto na AD Rastreamento previstas para {MESES_PT[mes_m]}/{ano_m}")
     if df_parcelas_ad.empty or df_apolices.empty:
-        st.info("Nenhum lançamento de boleto AD registrado para o mês atual.")
+        st.info(f"Nenhum lançamento de boleto AD registrado para {MESES_PT[mes_m]}/{ano_m}.")
         return
 
     df_m = df_parcelas_ad[
-        (df_parcelas_ad["dt_venc"].dt.month == hoje.month) &
-        (df_parcelas_ad["dt_venc"].dt.year == hoje.year)
+        (df_parcelas_ad["dt_venc"].dt.month == mes_m) &
+        (df_parcelas_ad["dt_venc"].dt.year == ano_m)
     ].merge(df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")).sort_values("data_vencimento")
 
     tot_prev = soma_serie_brl(df_m["valor_total_cliente"])
@@ -1688,7 +1690,7 @@ def modal_faturamento_mensal():
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     if df_m.empty:
-        st.info("Nenhuma parcela de boleto AD com vencimento neste mês.")
+        st.info(f"Nenhuma parcela de boleto AD com vencimento em {MESES_PT[mes_m]}/{ano_m}.")
     else:
         tab = pd.DataFrame({
             "Cliente": df_m["cliente_nome"],
@@ -1705,22 +1707,34 @@ def modal_faturamento_mensal():
 
 @st.dialog("Detalhamento — Repasses em Aberto (Seguradoras)", width="large")
 def modal_repasses_abertos():
-    st.caption("Boletos líquidos de seguro sob gestão da AD pendentes de pagamento às seguradoras")
+    mes_m = int(st.session_state.get("agenda_mes", hoje.month))
+    ano_m = int(st.session_state.get("agenda_ano", hoje.year))
+    eh_mes_atual_m = (mes_m == hoje.month and ano_m == hoje.year)
+    st.caption(f"Boletos líquidos de seguro sob gestão da AD pendentes • Calendário em {MESES_PT[mes_m]}/{ano_m}")
     if df_parcelas_ad.empty or df_apolices.empty:
         st.info("Nenhum repasse pendente no momento.")
         return
 
+    opcoes_rep = [
+        "Mês Selecionado no Calendário",
+        "Urgentes (Vencidos / Hoje / 2 dias)",
+        "Mês Atual + Vencidos",
+        "Todos em Aberto"
+    ]
     escopo = st.radio(
         "Escopo de visualização",
-        ["Urgentes (Vencidos / Hoje / 2 dias)", "Mês Atual + Vencidos", "Todos em Aberto"],
+        opcoes_rep,
+        index=1 if (eh_mes_atual_m and tem_urgencia_parcela) else 0,
         horizontal=True,
-        key="rad_modal_rep"
+        key=f"rad_modal_rep_{ano_m}_{mes_m}"
     )
     df_r = df_parcelas_ad[~df_parcelas_ad["repasse_seguradora_pago"]].merge(
         df_apolices, left_on="apolice_id", right_on="id", suffixes=("", "_ap")
     ).sort_values("data_vencimento")
 
-    if escopo == "Urgentes (Vencidos / Hoje / 2 dias)":
+    if escopo == "Mês Selecionado no Calendário":
+        df_r = df_r[(df_r["dt_venc"].dt.month == mes_m) & (df_r["dt_venc"].dt.year == ano_m)]
+    elif escopo == "Urgentes (Vencidos / Hoje / 2 dias)":
         df_r = df_r[df_r["dt_venc"].dt.date <= (hoje + timedelta(days=2))]
     elif escopo == "Mês Atual + Vencidos":
         ultimo_dia_mes = date(hoje.year, hoje.month, calendar.monthrange(hoje.year, hoje.month)[1])
@@ -1901,12 +1915,31 @@ def modal_ituran_comissoes():
 
 @st.dialog("Renovações Próximas — Vigências de 12 Meses", width="large")
 def modal_renovacoes_proximas():
-    st.caption("Apólices vencidas ou a vencer nos próximos 30 dias (clique em Renovar para escolher entre manter os termos ou substituir)")
-    if not renovacoes_30d:
-        st.success("Nenhuma apólice com vigência vencendo nos próximos 30 dias.")
+    mes_m = int(st.session_state.get("agenda_mes", hoje.month))
+    ano_m = int(st.session_state.get("agenda_ano", hoje.year))
+    eh_mes_atual_m = (mes_m == hoje.month and ano_m == hoje.year)
+
+    if eh_mes_atual_m:
+        lista_ren_m = renovacoes_30d
+        st.caption("Apólices vencidas ou a vencer nos próximos 30 dias (clique em Renovar... para encerrar e cadastrar a nova)")
+        msg_vazio = "Nenhuma apólice com vigência vencendo nos próximos 30 dias."
+    else:
+        lista_ren_m = []
+        if not df_apolices.empty:
+            for _, ap_r in df_apolices.iterrows():
+                if eh_renovada(ap_r):
+                    continue
+                dt_f = parse_date_safe(ap_r["vigencia_fim"])
+                if dt_f.month == mes_m and dt_f.year == ano_m:
+                    lista_ren_m.append(ap_r)
+        st.caption(f"Apólices com vigência encerrando em {MESES_PT[mes_m]}/{ano_m} (clique em Renovar... para encerrar e cadastrar a nova)")
+        msg_vazio = f"Nenhuma apólice com vencimento de vigência em {MESES_PT[mes_m]}/{ano_m}."
+
+    if not lista_ren_m:
+        st.success(msg_vazio)
         return
 
-    for ap in sorted(renovacoes_30d, key=lambda x: str(x["vigencia_fim"])):
+    for ap in sorted(lista_ren_m, key=lambda x: str(x["vigencia_fim"])):
         dt_fim = parse_date_safe(ap["vigencia_fim"])
         dias = (dt_fim - hoje).days
         if dias < 0:
@@ -2680,36 +2713,78 @@ tab_painel, tab_cadastro, tab_mensal, tab_renovacoes, tab_carteira, tab_backup =
 # ABA 1: PAINEL EXECUTIVO (5 CARTÕES + GRÁFICOS METÁLICOS + CALENDÁRIO NAVEGÁVEL)
 # ==============================================================================
 with tab_painel:
-    mes_atual = hoje.month
-    ano_atual = hoje.year
+    if "agenda_mes" not in st.session_state:
+        st.session_state["agenda_mes"] = hoje.month
+    if "agenda_ano" not in st.session_state:
+        st.session_state["agenda_ano"] = hoje.year
+
+    mes_ref = int(st.session_state["agenda_mes"])
+    ano_ref = int(st.session_state["agenda_ano"])
+    eh_mes_atual_kpi = (mes_ref == hoje.month and ano_ref == hoje.year)
+    tag_mes_ref = f"{MESES_PT[mes_ref][:3]}/{ano_ref}"
 
     total_cobrado_mes = 0.0
     total_repasse_pendente = 0.0
     receita_rastreador_mes = 0.0
+    receita_rastreador_paga = 0.0
+    qtd_rep_mes_ab = 0
+    qtd_urg_mes = 0
 
     if not df_parcelas_ad.empty:
         parc_mes = df_parcelas_ad[
-            (df_parcelas_ad["dt_venc"].dt.month == mes_atual) &
-            (df_parcelas_ad["dt_venc"].dt.year == ano_atual)
+            (df_parcelas_ad["dt_venc"].dt.month == mes_ref) &
+            (df_parcelas_ad["dt_venc"].dt.year == ano_ref)
         ]
-        total_cobrado_mes = soma_serie_brl(parc_mes["valor_total_cliente"])
-        total_repasse_pendente = soma_serie_brl(parc_mes[~parc_mes["repasse_seguradora_pago"]]["valor_seguro_real"])
-        receita_rastreador_mes = soma_serie_brl(parc_mes["valor_rastreador"])
+        if not parc_mes.empty:
+            parc_mes_ab = parc_mes[~parc_mes["repasse_seguradora_pago"]]
+            total_cobrado_mes = soma_serie_brl(parc_mes["valor_total_cliente"])
+            total_repasse_pendente = soma_serie_brl(parc_mes_ab["valor_seguro_real"])
+            receita_rastreador_mes = soma_serie_brl(parc_mes["valor_rastreador"])
+            receita_rastreador_paga = soma_serie_brl(parc_mes[parc_mes["cliente_pagou"]]["valor_rastreador"])
+            qtd_rep_mes_ab = len(parc_mes_ab)
+            qtd_urg_mes = int((parc_mes_ab["dt_venc"].dt.date <= hoje + timedelta(days=2)).sum()) if not parc_mes_ab.empty else 0
 
-    ituran_a_receber = soma_serie_brl(df_ituran[~df_ituran["comissao_recebida"].fillna(False)]["comissao_valor"]) if not df_ituran.empty else 0.0
-    qtd_ituran_vendas = len(df_ituran)
+    ituran_mes = pd.DataFrame()
+    if not df_ituran.empty:
+        dt_it_ini = df_ituran["vigencia_inicio"].apply(parse_date_safe)
+        ituran_mes = df_ituran[
+            (dt_it_ini.apply(lambda d: d.month) == mes_ref) &
+            (dt_it_ini.apply(lambda d: d.year) == ano_ref)
+        ]
+    ituran_val_mes = soma_serie_brl(ituran_mes["comissao_valor"]) if not ituran_mes.empty else 0.0
+    qtd_ituran_mes = len(ituran_mes)
+
+    if eh_mes_atual_kpi:
+        renovacoes_kpi = renovacoes_30d
+        titulo_ren_kpi = "RENOVAÇÕES PRÓXIMAS"
+        sub_ren = "Vigências em 30 dias" if len(renovacoes_kpi) > 0 else "Nenhuma vencendo em 30d"
+    else:
+        renovacoes_kpi = []
+        if not df_apolices.empty:
+            for _, ap_r in df_apolices.iterrows():
+                if eh_renovada(ap_r):
+                    continue
+                dt_f = parse_date_safe(ap_r["vigencia_fim"])
+                if dt_f.month == mes_ref and dt_f.year == ano_ref:
+                    renovacoes_kpi.append(ap_r)
+        titulo_ren_kpi = f"RENOVAÇÕES ({tag_mes_ref.upper()})"
+        sub_ren = f"Vigências em {tag_mes_ref}" if len(renovacoes_kpi) > 0 else f"Nenhuma em {tag_mes_ref}"
 
     c1, c2, c3, c4, c5 = st.columns(5)
     with c1:
         if st.button(
-            f"FATURAMENTO MENSAL\n**{brl(total_cobrado_mes)}**\n*Boletos AD do mês*",
+            f"FATURAMENTO MENSAL\n**{brl(total_cobrado_mes)}**\n*Boletos AD • {tag_mes_ref}*",
             key="kpi_btn_faturamento",
             use_container_width=True
         ):
             modal_faturamento_mensal()
     with c2:
-        chave_rep = "kpi_btn_repasses_urg" if tem_urgencia_parcela else "kpi_btn_repasses"
-        sub_rep = f"ATENÇÃO: {len(lista_urgentes)} urgente(s)" if tem_urgencia_parcela else "Clique para quitar repasses"
+        if eh_mes_atual_kpi:
+            chave_rep = "kpi_btn_repasses_urg" if tem_urgencia_parcela else "kpi_btn_repasses"
+            sub_rep = f"ATENÇÃO: {len(lista_urgentes)} urgente(s)" if tem_urgencia_parcela else f"Em aberto • {tag_mes_ref}"
+        else:
+            chave_rep = "kpi_btn_repasses_urg" if qtd_urg_mes > 0 else "kpi_btn_repasses"
+            sub_rep = f"ATENÇÃO: {qtd_urg_mes} urgente(s)" if qtd_urg_mes > 0 else f"{qtd_rep_mes_ab} boleto(s) • {tag_mes_ref}"
         if st.button(
             f"REPASSES EM ABERTO\n**{brl(total_repasse_pendente)}**\n*{sub_rep}*",
             key=chave_rep,
@@ -2718,25 +2793,24 @@ with tab_painel:
             modal_repasses_abertos()
     with c3:
         if st.button(
-            f"RECEITA RECORRENTE AD\n**{brl(receita_rastreador_mes)}**\n*Rastreamento no mês*",
+            f"RECEITA RECORRENTE AD\n**{brl(receita_rastreador_mes)}**\n*Recebido: {brl(receita_rastreador_paga)} ({tag_mes_ref})*",
             key="kpi_btn_receita",
             use_container_width=True
         ):
             modal_receita_ad()
     with c4:
-        sub_it = f"{qtd_ituran_vendas} venda(s) • A receber" if qtd_ituran_vendas > 0 else "Clique para ver vendas Ituran"
+        sub_it = f"{qtd_ituran_mes} venda(s) • {tag_mes_ref}" if qtd_ituran_mes > 0 else f"Sem vendas em {tag_mes_ref}"
         if st.button(
-            f"ITURAN (COMISSÕES)\n**{brl(ituran_a_receber)}**\n*{sub_it}*",
+            f"ITURAN (COMISSÕES)\n**{brl(ituran_val_mes)}**\n*{sub_it}*",
             key="kpi_btn_ituran",
             use_container_width=True
         ):
             modal_ituran_comissoes()
     with c5:
-        qtd_ren = len(renovacoes_30d)
+        qtd_ren = len(renovacoes_kpi)
         chave_ren = "kpi_btn_renovacoes_urg" if qtd_ren > 0 else "kpi_btn_renovacoes"
-        sub_ren = "Vigências em 30 dias" if qtd_ren > 0 else "Nenhuma vencendo em 30d"
         if st.button(
-            f"RENOVAÇÕES PRÓXIMAS\n**{qtd_ren} apólice(s)**\n*{sub_ren}*",
+            f"{titulo_ren_kpi}\n**{qtd_ren} apólice(s)**\n*{sub_ren}*",
             key=chave_ren,
             use_container_width=True
         ):
